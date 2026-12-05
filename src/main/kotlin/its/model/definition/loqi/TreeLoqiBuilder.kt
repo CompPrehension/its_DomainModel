@@ -113,10 +113,13 @@ class TreeLoqiBuilder(
     )
 
     /*
-     * Пока строится ветка-замена для фрагмента, conclude с тем же результатом
-     * тоже должны заменяться. Стек распространяет текущий контекст на вложенные фрагменты.
+     * Перенаправления вызовов фрагментов, внутри которых сейчас идет сборка.
+     * conclude тела фрагмента, в том числе вложенного вызова без своего перенаправления,
+     * заменяется веткой ближайшего вызова, перенаправляющего этот результат.
+     * Тело агрегации или цикла отделяет [nestedBodyScope]: его conclude — результат тела, а не выход фрагмента.
      */
-    private val fragmentResultReplacementStack = ArrayDeque<Map<BranchResult, DecisionTreeNode>>()
+    private val fragmentResultReplacementStack = ArrayDeque<FragmentCallRedirects>()
+    private val nestedBodyScope = FragmentCallRedirects(emptyMap(), emptySet())
 
     companion object {
         @JvmStatic
@@ -336,14 +339,38 @@ class TreeLoqiBuilder(
     }
 
     private fun currentFragmentResultReplacement(result: BranchResult): DecisionTreeNode? {
-        val iterator = fragmentResultReplacementStack.descendingIterator()
-        while (iterator.hasNext()) {
-            val replacement = iterator.next()[result]
-            if (replacement != null) {
-                return replacement
+        for (redirects in fragmentResultReplacementStack.descendingIterator()) {
+            // conclude тела агрегации или цикла не заменяется; `result -> out` ближайшего вызова
+            // оставляет conclude до стыковки с продолжением этого вызова
+            if (redirects === nestedBodyScope || result in redirects.outResults) {
+                return null
             }
+            redirects.replacements[result]?.let { return it }
         }
         return null
+    }
+
+    /*
+     * Тело агрегации или цикла: перенаправления вызовов фрагментов снаружи тела на его conclude не действуют.
+     */
+    private fun visitNestedBody(ctx: LoqiGrammarParser.ThoughtBranchContext): ThoughtBranch {
+        fragmentResultReplacementStack.addLast(nestedBodyScope)
+        try {
+            return visitThoughtBranch(ctx)
+        } finally {
+            fragmentResultReplacementStack.removeLast()
+        }
+    }
+
+    /*
+     * Присваивание `conclude: ... with (...)` сохраняется, когда conclude заменяется
+     * продолжением или веткой-заменой: оно выполняется перед ними.
+     */
+    private fun withConcludeAction(actionExpr: Operator?, next: DecisionTreeNode): DecisionTreeNode {
+        if (actionExpr == null) return next
+        val evalProcedure = procedureRegistry.resolve(emptyList(), "eval")
+            ?: throw DomainUseException("Procedure `eval` not found")
+        return evalProcedure.callNode(listOf(actionExpr), next)
     }
 
     /*
@@ -368,7 +395,11 @@ class TreeLoqiBuilder(
         if (prevTail is ProcedureCallNode && prevTail.next is DummyNode) {
             prevTail.next = next
         } else if (prevTail in outMap && prevTail is LinkNode<*>) {
-            val outKeys = outMap[prevTail] ?: throw ThisShouldNotHappen()
+            /*
+             * `out` узла стыкуется один раз. Узел может снова оказаться хвостом statement:
+             * ветка-замена фрагмента встает на место каждого заменяемого conclude.
+             */
+            val outKeys = outMap.remove(prevTail) ?: throw ThisShouldNotHappen()
             val outcomes = (prevTail as LinkNode<Any>).outcomes.filter { value -> value.key in outKeys }
             if (outcomes.count() != outKeys.count()) {
                 throw ThisShouldNotHappen()
@@ -402,7 +433,7 @@ class TreeLoqiBuilder(
 
         val prevTail = prev.tail
         if (prevTail in outMap && prevTail is LinkNode<*>) {
-            val outKeys = outMap[prevTail] ?: throw ThisShouldNotHappen()
+            val outKeys = outMap.remove(prevTail) ?: throw ThisShouldNotHappen()
             val outcomes = (prevTail as LinkNode<Any>).outcomes.filter { value -> value.key in outKeys }
             if (outcomes.count() != outKeys.count()) {
                 throw ThisShouldNotHappen()
@@ -434,7 +465,7 @@ class TreeLoqiBuilder(
             val branchResult = parseBranchResult(ctx.outcomeType().text)
             val replacement = currentFragmentResultReplacement(branchResult)
             if (replacement != null) {
-                return replacement
+                return withConcludeAction(actionExp, replacement)
             }
             result = BranchResultNode(branchResult, actionExp);
         } else {
@@ -746,7 +777,7 @@ class TreeLoqiBuilder(
         if (ctx.branches() == null) {
             val outcomeType = parseBranchResult(ctx.outcomeType().text)
 
-            return BranchInfo(listOf(outcomeType), listOf(visitThoughtBranch(ctx.thoughtBranch())),
+            return BranchInfo(listOf(outcomeType), listOf(visitNestedBody(ctx.thoughtBranch())),
                 Outcomes(listOf(Outcome(outcomeType, DummyNode()).also{metaAliasForOut(ctx.out(), it)}))
             )
         }
@@ -809,7 +840,7 @@ class TreeLoqiBuilder(
 
             // Идентификатор здесь только синтаксический маркер ветки, не meta-id alias.
             if (expr is DecisionTreeVarLiteral) {
-                val result = visitThoughtBranch(branch.thoughtBranch())
+                val result = visitNestedBody(branch.thoughtBranch())
                 metaAliasForBranch(branch, result)
                 return@map result
             } else {
@@ -1228,7 +1259,7 @@ class TreeLoqiBuilder(
         val inliningContext = FragmentInliningContext(fragmentName, variableMapping)
         fragmentCallStack.addLast(fragmentName)
         fragmentInliningStack.addLast(inliningContext)
-        fragmentResultReplacementStack.addLast(redirects.replacements)
+        fragmentResultReplacementStack.addLast(redirects)
         try {
             val branch = buildThoughtBranch(fragment.body, leaveTailOpen = true)
             inliningContext.conclusions.forEach {
@@ -1303,15 +1334,13 @@ class TreeLoqiBuilder(
         }
 
         val exits = mutableListOf<OpenFragmentExit>()
-        val seen = HashSet<DecisionTreeNode>()
+        /*
+         * Ветки-замены этого и внешних вызовов написаны в месте вызова:
+         * их conclude не являются выходами фрагмента, поэтому в них не заходим.
+         */
+        val replacementRoots = fragmentResultReplacementStack.flatMapTo(HashSet<DecisionTreeNode>()) { it.replacements.values }
+        val seen = HashSet(replacementRoots)
         lateinit var visitNode: (DecisionTreeNode, ((BranchResultNode) -> Unit)?, Boolean) -> Unit
-
-        fun withConcludeAction(node: BranchResultNode, replacement: DecisionTreeNode): DecisionTreeNode {
-            val actionExpr = node.actionExpr ?: return replacement
-            val evalProcedure = procedureRegistry.resolve(emptyList(), "eval")
-                ?: throw DomainUseException("Procedure `eval` not found")
-            return evalProcedure.callNode(listOf(actionExpr), replacement)
-        }
 
         fun addRootExit(node: BranchResultNode) {
             /*
@@ -1319,7 +1348,7 @@ class TreeLoqiBuilder(
              * BuiltStatement. ThoughtBranch.start остается неизменяемым.
              */
             exits.add(OpenFragmentExit(node.value) { replacement ->
-                val redirected = withConcludeAction(node, replacement)
+                val redirected = withConcludeAction(node.actionExpr, replacement)
                 replaceAlias(node, redirected)
                 statement.start = redirected
             })
@@ -1341,14 +1370,14 @@ class TreeLoqiBuilder(
 
         fun addOutcomeExit(parent: LinkNode<*>, outcome: Outcome<*>, node: BranchResultNode) {
             exits.add(OpenFragmentExit(node.value) { replacement ->
-                replaceOutcome(parent, outcome, withConcludeAction(node, replacement))
+                replaceOutcome(parent, outcome, withConcludeAction(node.actionExpr, replacement))
             })
         }
 
         fun visitLinkNodeOutcomes(node: LinkNode<*>, insideNestedBranch: Boolean) {
             node.outcomes.toList().forEach { outcome ->
                 val child = outcome.node
-                if (!insideNestedBranch && child is BranchResultNode && child.value in outResults) {
+                if (!insideNestedBranch && child is BranchResultNode && child.value in outResults && child !in replacementRoots) {
                     addOutcomeExit(node, outcome, child)
                 } else {
                     visitNode(child, null, insideNestedBranch)
