@@ -21,11 +21,10 @@ class AddNewObject(
         context: ExpressionContext
     ): Type<*> {
         val type = ObjectType(objectDef.className)
-        results.checkConforming(
-            type.exists(domainModel),
+        results.checkConforming(type.exists(domainModel)) {
             "No class of name '${objectDef.className}' found in domain, " +
                     "but it is used in $description"
-        )
+        }
         return type
     }
 

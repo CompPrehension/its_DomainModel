@@ -34,17 +34,15 @@ class CheckClass(
 
         val objType = objectExpr.validateAndGetType(domainModel, results, context)
         val objIsOfObjectType = objType is ObjectType
-        results.checkValid(
-            objIsOfObjectType,
+        results.checkValid(objIsOfObjectType) {
             "Object-argument of $description should be an object, but was $objType"
-        )
+        }
 
         val classType = classExpr.validateAndGetType(domainModel, results, context)
         val classIsOfClassType = classType is ClassType
-        results.checkValid(
-            classIsOfClassType,
+        results.checkValid(classIsOfClassType) {
             "Class-argument of $description should be a class, but was $objType"
-        )
+        }
 
         return type
     }

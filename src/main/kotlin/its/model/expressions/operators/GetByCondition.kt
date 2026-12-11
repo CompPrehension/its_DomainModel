@@ -35,10 +35,9 @@ class GetByCondition(
         context.add(variable)
         val conditionType = conditionExpr.validateAndGetType(domainModel, results, context)
         context.remove(variable)
-        results.checkValid(
-            conditionType is BooleanType,
+        results.checkValid(conditionType is BooleanType) {
             "Condition argument of $description should be of boolean type, but was '$conditionType'"
-        )
+        }
 
         return ObjectType(variable.className)
     }

@@ -39,10 +39,9 @@ class AssignDecisionTreeVar(
         }
         val variableType = context.decisionTreeVariableTypes[variableName]!!
 
-        results.checkValid(
-            variableType.castFits(valueType, domainModel),
+        results.checkValid(variableType.castFits(valueType, domainModel)) {
             "Cannot assign a value of type $valueType to a decision tree variable $variableName of type $variableType"
-        )
+        }
         return type
     }
 

@@ -47,9 +47,9 @@ open class DomainConstructValidationResults(val throwImmediately: Boolean = fals
         }
     }
 
-    internal fun checkValid(condition: Boolean, message: String) {
+    internal inline fun checkValid(condition: Boolean, message: () -> String) {
         if (!condition) {
-            invalid(message)
+            invalid(message())
         }
     }
 
@@ -60,9 +60,9 @@ open class DomainConstructValidationResults(val throwImmediately: Boolean = fals
         add(e)
     }
 
-    internal fun checkConforming(condition: Boolean, message: String) {
+    internal inline fun checkConforming(condition: Boolean, message: () -> String) {
         if (!condition) {
-            nonConforming(message)
+            nonConforming(message())
         }
     }
 

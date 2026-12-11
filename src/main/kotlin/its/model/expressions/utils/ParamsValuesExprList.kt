@@ -26,10 +26,9 @@ sealed class ParamsValuesExprList {
         validatePartial(paramsDecl, mainOperator, domainModel, results, context)
         //слишком мало параметров
         val values = this.asMap(paramsDecl)
-        results.checkConforming(
-            values.size >= paramsDecl.size,
+        results.checkConforming(values.size >= paramsDecl.size) {
             "Too few params are given for ${mainOperator.description}, expected ${paramsDecl.size}, but ${values.size} are present"
-        )
+        }
     }
 
     internal open fun validatePartial(
@@ -41,10 +40,9 @@ sealed class ParamsValuesExprList {
     ) {
         //слишком много параметров
         val values = this.asMap(paramsDecl)
-        results.checkConforming(
-            values.size <= paramsDecl.size,
+        results.checkConforming(values.size <= paramsDecl.size) {
             "Too many params are given for ${mainOperator.description}, expected ${paramsDecl.size}, but ${values.size} are present"
-        )
+        }
     }
 
     companion object {
@@ -80,11 +78,10 @@ class OrderedParamsValuesExprList(
         values.forEachIndexed { index, valueExpr ->
             val param = paramsDecl[index]
             val valueType = valueExpr.validateAndGetType(domainModel, results, context)
-            results.checkConforming(
-                param.type.castFits(valueType, domainModel),
+            results.checkConforming(param.type.castFits(valueType, domainModel)) {
                 "Value at pos $index in parameters of $mainOperator has type $valueType" +
                         " and does not match the expected type of parameter '${param.name}' (${param.type})"
-            )
+            }
         }
     }
 }
@@ -117,11 +114,10 @@ class NamedParamsValuesExprList(
             val param = paramsDecl[paramName]
             val valueType = valueExpr.validateAndGetType(domainModel, results, context)
             if (param != null) {
-                results.checkConforming(
-                    param.type.castFits(valueType, domainModel),
+                results.checkConforming(param.type.castFits(valueType, domainModel)) {
                     "Value for parameter '${param.name}' has type $valueType" +
                             " and does not match its expected type (${param.type}) in $mainOperator"
-                )
+                }
             } else {
                 results.nonConforming(
                     "No parameter with name '$paramName' exists to use in $mainOperator"

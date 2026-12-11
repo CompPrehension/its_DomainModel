@@ -24,11 +24,10 @@ class ObjectLiteral(
     ): Type<*> {
         //Существование объекта
         val obj = ObjectRef(name).findIn(domainModel)
-        results.checkConforming(
-            obj != null,
+        results.checkConforming(obj != null) {
             "No object named '$name' found in domain, " +
                     "so it cannot be used in $description"
-        )
+        }
         return obj?.let { ObjectType(it.className) } ?: ObjectType.untyped()
     }
 

@@ -23,7 +23,9 @@ class BranchResultRedirectingNode(
     ) {
         call.validateForDecisionTree(domainModel, results, context)
         actionExpr?.also { it.validateForDecisionTree(domainModel, results, context) }
-        results.checkValid(call.procedure is SubinterpreterProcedure, "Branch result must be redirecting only with subinterpreter procedures")
+        results.checkValid(call.procedure is SubinterpreterProcedure) {
+            "Branch result must be redirecting only with subinterpreter procedures"
+        }
     }
 
 

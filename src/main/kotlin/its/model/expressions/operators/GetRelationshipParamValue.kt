@@ -49,11 +49,10 @@ class GetRelationshipParamValue(
 
         val objectTypes = objectExprs.map { it.validateAndGetType(domainModel, results, context) }
         val areAllObjectsOfObjectType = objectTypes.all { it is ObjectType }
-        results.checkValid(
-            areAllObjectsOfObjectType,
+        results.checkValid(areAllObjectsOfObjectType) {
             "All object-arguments of $description should be objects, " +
                     "but were ${objectTypes.joinToString(", ")}"
-        )
+        }
 
         val subjType = subjectExpr.validateAndGetType(domainModel, results, context)
         if (subjType !is ObjectType) {
@@ -77,19 +76,17 @@ class GetRelationshipParamValue(
         }
 
         paramsValues.validatePartial(relationship.effectiveParams, this, domainModel, results, context)
-        results.checkConforming(
-            relationship.effectiveParams.containsKey(paramName),
+        results.checkConforming(relationship.effectiveParams.containsKey(paramName)) {
             "No parameter with name '$paramName' exists for $relationship to be read via $description"
-        )
+        }
         val type = relationship.effectiveParams[paramName]?.type ?: invalidType
 
         val isCorrectObjectCount = objectExprs.size == relationship.objectClassNames.size
-        results.checkConforming(
-            isCorrectObjectCount,
+        results.checkConforming(isCorrectObjectCount) {
             "${relationship.description} links a subject to ${relationship.objectClassNames.size} objects, " +
                     "so $description needs ${relationship.objectClassNames.size} object-arguments, " +
                     "but ${objectExprs.size} were provided"
-        )
+        }
         if (!areAllObjectsOfObjectType || !isCorrectObjectCount) return type
 
         for ((i, objectType) in objectTypes.withIndex()) {
@@ -97,9 +94,10 @@ class GetRelationshipParamValue(
             val expectedType = ObjectType(expectedClassName)
             objectType as ObjectType
             results.checkConforming(
-                expectedType.castFits(objectType, domainModel) || expectedType.projectFits(objectType, domainModel),
+                expectedType.castFits(objectType, domainModel) || expectedType.projectFits(objectType, domainModel)
+            ) {
                 "Link object at index $i in a ${relationship.description} " + "is expected to be of type $expectedClassName, but was ${objectType.className} (in $description)"
-            )
+            }
         }
 
         return type

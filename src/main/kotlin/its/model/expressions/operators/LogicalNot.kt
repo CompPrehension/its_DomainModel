@@ -27,10 +27,9 @@ class LogicalNot(
         context: ExpressionContext
     ): Type<*> {
         val opType = operandExpr.validateAndGetType(domainModel, results, context)
-        results.checkValid(
-            opType is BooleanType,
+        results.checkValid(opType is BooleanType) {
             "Argument of a $description should be of boolean type, but was '$opType'"
-        )
+        }
         return BooleanType
     }
 

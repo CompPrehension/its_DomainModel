@@ -36,17 +36,15 @@ class QuestionNode(
         val exprType = expr.validateForDecisionTree(domainModel, results, context)
         for (outcome in outcomes) {
             val outcomeType = Type.of(outcome.key)
-            results.checkValid(
-                exprType.castFits(outcomeType, domainModel),
+            results.checkValid(exprType.castFits(outcomeType, domainModel)) {
                 "Outcome key '${outcome.key}' cannot be cast to the node's type '$exprType' (in $description)"
-            )
+            }
         }
         if (trivialityExpr != null) {
             val trivialityType = trivialityExpr.validateForDecisionTree(domainModel, results, context)
-            results.checkValid(
-                trivialityType is BooleanType,
+            results.checkValid(trivialityType is BooleanType) {
                 "Triviality expression for the $description returns $trivialityType, but must return a boolean"
-            )
+            }
         }
         validateLinked(domainModel, results, context)
     }

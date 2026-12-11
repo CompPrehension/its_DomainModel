@@ -26,10 +26,9 @@ class BranchAggregationNode(
         results: DecisionTreeValidationResults,
         context: DecisionTreeContext
     ) {
-        results.checkValid(
-            thoughtBranches.isNotEmpty(),
+        results.checkValid(thoughtBranches.isNotEmpty()) {
             "$description has to have at least one ThoughtBranch"
-        )
+        }
 
         validateLinked(domainModel, results, context)
     }

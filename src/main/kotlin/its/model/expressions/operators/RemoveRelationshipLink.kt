@@ -46,11 +46,10 @@ class RemoveRelationshipLink(
 
         val objectTypes = objectExprs.map { it.validateAndGetType(domainModel, results, context) }
         val areAllObjectsOfObjectType = objectTypes.all { it is ObjectType }
-        results.checkValid(
-            areAllObjectsOfObjectType,
+        results.checkValid(areAllObjectsOfObjectType) {
             "All object-arguments of $description should be objects, " +
                 "but were ${objectTypes.joinToString(", ")}"
-        )
+        }
 
         val subjType = subjectExpr.validateAndGetType(domainModel, results, context)
         if (subjType !is ObjectType) {
@@ -71,31 +70,28 @@ class RemoveRelationshipLink(
             return type
         }
 
-        results.checkConforming(
-            relationship.kind is BaseRelationshipKind,
+        results.checkConforming(relationship.kind is BaseRelationshipKind) {
             "Cannot remove a link for a dependent relationship '$relationshipName'"
-        )
+        }
 
         paramsValues.validateFull(relationship.effectiveParams, this, domainModel, results, context)
 
         val isCorrectObjectCount = objectExprs.size == relationship.objectClassNames.size
-        results.checkConforming(
-            isCorrectObjectCount,
+        results.checkConforming(isCorrectObjectCount) {
             "${relationship.description} links a subject to ${relationship.objectClassNames.size} objects, " +
                 "so $description needs ${relationship.objectClassNames.size} object-arguments, " +
                 "but ${objectExprs.size} were provided"
-        )
+        }
         if (!areAllObjectsOfObjectType || !isCorrectObjectCount) return type
 
         for ((i, objectType) in objectTypes.withIndex()) {
             val expectedClassName = relationship.objectClassNames[i]
             val expectedType = ObjectType(expectedClassName)
             objectType as ObjectType
-            results.checkConforming(
-                expectedType.castFits(objectType, domainModel),
+            results.checkConforming(expectedType.castFits(objectType, domainModel)) {
                 "Link object at index $i in a ${relationship.description} " +
                     "is expected to be of type $expectedClassName, but was ${objectType.className};"
-            )
+            }
         }
 
         return type

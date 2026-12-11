@@ -26,11 +26,10 @@ class DecisionTreeVarAssignment(
         super.validate(domainModel, results, context)
         variable.checkValid(domainModel, results, context, this)
         val valueType = valueExpr.validateForDecisionTree(domainModel, results, context)
-        results.checkValid(
-            valueType is ObjectType && ObjectType(variable.className).castFits(valueType, domainModel),
+        results.checkValid(valueType is ObjectType && ObjectType(variable.className).castFits(valueType, domainModel)) {
             "Value expression in $description ($parent) returns $valueType, but must return " +
                     "an object of type '${variable.className}' to conform to a variable ${variable.varName}"
-        )
+        }
     }
 }
 
@@ -43,11 +42,10 @@ internal fun List<DecisionTreeVarAssignment>.validate(
     forEach { it.validate(domainModel, results, context) }
     for ((i, secondaryAssignment) in this.withIndex()) {
         val others = this.subList(i + 1, this.size)
-        results.checkValid(
-            others.none { it.variable.varName == secondaryAssignment.variable.varName },
+        results.checkValid(others.none { it.variable.varName == secondaryAssignment.variable.varName }) {
             "Cannot declare multiple secondary assignments " +
                     "with the same name ${secondaryAssignment.variable.varName} (in $owner)"
-        )
+        }
     }
     forEach { context.add(it.variable) }
 }

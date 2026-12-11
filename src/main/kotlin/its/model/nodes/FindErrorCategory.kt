@@ -38,10 +38,9 @@ class FindErrorCategory(
             context,
             withVariables = listOf(checkedVariable)
         )
-        results.checkValid(
-            selectorType is BooleanType,
+        results.checkValid(selectorType is BooleanType) {
             "Selector expression in a $description returns $selectorType, but must return a boolean " +
                     "(be a predicate with respect to variable '$CHECKED_OBJ')"
-        )
+        }
     }
 }

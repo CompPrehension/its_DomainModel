@@ -33,14 +33,12 @@ class WhileCycleNode(
         context: DecisionTreeContext
     ) {
         val conditionType = conditionExpr.validateForDecisionTree(domainModel, results, context)
-        results.checkValid(
-            conditionType is BooleanType,
+        results.checkValid(conditionType is BooleanType) {
             "Condition expression for the $description returns $conditionType, but must return a boolean"
-        )
-        results.checkValid(
-            outcomes.containsKey(BranchResult.NULL),
+        }
+        results.checkValid(outcomes.containsKey(BranchResult.NULL)) {
             "$description has to have a NULL continuation outcome."
-        )
+        }
 
         validateLinked(domainModel, results, context)
     }

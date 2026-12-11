@@ -32,11 +32,10 @@ class Compare(
     ): Type<*> {
         val firstType = firstExpr.validateAndGetType(domainModel, results, context)
         val secondType = secondExpr.validateAndGetType(domainModel, results, context)
-        results.checkValid(
-            firstType is NumericType && secondType is NumericType,
+        results.checkValid(firstType is NumericType && secondType is NumericType) {
             "$description is not compatible with non-numeric types " +
                     "(trying to compare values of types '$firstType' and '$secondType')"
-        )
+        }
         return Comparison.Type
     }
 

@@ -28,11 +28,10 @@ class EnumLiteral(value: EnumValue) : ValueLiteral<EnumValue, EnumType>(value, E
         }
 
         val enum = type.findIn(domainModel)
-        results.checkConforming(
-            enum.values.get(value.valueName) != null,
+        results.checkConforming(enum.values.get(value.valueName) != null) {
             "Enum '${value.enumName}' does not contain a '${value.valueName}' value, " +
                     "but it is used as one of its values in $description"
-        )
+        }
         return type
     }
 

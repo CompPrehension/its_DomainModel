@@ -47,11 +47,10 @@ class CycleAggregationNode(
             context,
             withVariables = listOf(variable)
         )
-        results.checkValid(
-            selectorType is BooleanType,
+        results.checkValid(selectorType is BooleanType) {
             "Selector expression for the $description returns $selectorType, but must return a boolean " +
                     "(be a predicate with respect to variable '${variable.varName}')"
-        )
+        }
 
         validateLinked(domainModel, results, context, errorCategories)
 

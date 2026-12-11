@@ -13,10 +13,9 @@ sealed class AggregationNode : LinkNode<BranchResult>(), EndingNode {
         results: DecisionTreeValidationResults,
         context: DecisionTreeContext
     ) {
-        results.checkValid(
-            outcomes.keys.containsAll(aggregationMethod.necessaryContinuationOutcomes),
+        results.checkValid(outcomes.keys.containsAll(aggregationMethod.necessaryContinuationOutcomes)) {
             "$description has to have continuation outcomes " +
                     "required by its type: ${aggregationMethod.necessaryContinuationOutcomes} "
-        )
+        }
     }
 }

@@ -87,11 +87,10 @@ class CompareWithComparisonOperator(
     ): Type<*> {
         val firstType = firstExpr.validateAndGetType(domainModel, results, context)
         val secondType = secondExpr.validateAndGetType(domainModel, results, context)
-        results.checkValid(
-            operator.isEquality || (firstType is NumericType && secondType is NumericType),
+        results.checkValid(operator.isEquality || (firstType is NumericType && secondType is NumericType)) {
             "Comparison operator $operator is not compatible with non-numeric types " +
                     "(trying to compare values of types '$firstType' and '$secondType')"
-        )
+        }
         return BooleanType
     }
 

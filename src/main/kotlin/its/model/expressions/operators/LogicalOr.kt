@@ -30,10 +30,9 @@ class LogicalOr(
     ): Type<*> {
         val firstType = firstExpr.validateAndGetType(domainModel, results, context)
         val secondType = secondExpr.validateAndGetType(domainModel, results, context)
-        results.checkValid(
-            firstType is BooleanType && secondType is BooleanType,
+        results.checkValid(firstType is BooleanType && secondType is BooleanType) {
             "Both arguments of a $description should be of boolean type, but were '$firstType || $secondType'"
-        )
+        }
         return BooleanType
     }
 

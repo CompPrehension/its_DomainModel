@@ -47,11 +47,10 @@ class CheckRelationship(
 
         val objectTypes = objectExprs.map { it.validateAndGetType(domainModel, results, context) }
         val areAllObjectsOfObjectType = objectTypes.all { it is ObjectType }
-        results.checkValid(
-            areAllObjectsOfObjectType,
+        results.checkValid(areAllObjectsOfObjectType) {
             "All object-arguments of $description should be objects, " +
                     "but were ${objectTypes.joinToString(", ")}"
-        )
+        }
 
         val subjType = subjectExpr.validateAndGetType(domainModel, results, context)
         if (subjType !is ObjectType) {
@@ -72,12 +71,11 @@ class CheckRelationship(
         }
 
         val isCorrectObjectCount = objectExprs.size == relationship.objectClassNames.size
-        results.checkConforming(
-            isCorrectObjectCount,
+        results.checkConforming(isCorrectObjectCount) {
             "${relationship.description} links a subject to ${relationship.objectClassNames.size} objects, " +
                     "so $description needs ${relationship.objectClassNames.size} object-arguments, " +
                     "but ${objectExprs.size} were provided"
-        )
+        }
         if (!areAllObjectsOfObjectType || !isCorrectObjectCount) return type
 
         for ((i, objectType) in objectTypes.withIndex()) {
@@ -85,11 +83,12 @@ class CheckRelationship(
             val expectedType = ObjectType(expectedClassName)
             objectType as ObjectType
             results.checkConforming(
-                expectedType.castFits(objectType, domainModel) || expectedType.projectFits(objectType, domainModel),
+                expectedType.castFits(objectType, domainModel) || expectedType.projectFits(objectType, domainModel)
+            ) {
                 "Link object at index $i in a ${relationship.description} " +
                         "is expected to be of type $expectedClassName, but was ${objectType.className}; " +
                         "No valid projections available (in $description)"
-            )
+            }
         }
 
         return type

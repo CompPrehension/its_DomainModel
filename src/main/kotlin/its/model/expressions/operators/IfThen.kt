@@ -34,10 +34,9 @@ class IfThen(
         context: ExpressionContext
     ): Type<*> {
         val conditionType = conditionExpr.validateAndGetType(domainModel, results, context)
-        results.checkValid(
-            conditionType is BooleanType,
+        results.checkValid(conditionType is BooleanType) {
             "Condition argument of a $description should be of boolean type, but was '$conditionType'"
-        )
+        }
 
         val thenType = thenExpr.validateAndGetType(domainModel, results, context)
 
@@ -47,10 +46,9 @@ class IfThen(
         val elseType = elseExpr.validateAndGetType(domainModel, results, context)
 
         val commonSupertype = thenType.findCommonSupertype(elseType, domainModel)
-        results.checkValid(
-            commonSupertype != null,
+        results.checkValid(commonSupertype != null) {
             "The alternatives of a $description have incompatible types"
-        )
+        }
 
         return commonSupertype ?: thenType
     }

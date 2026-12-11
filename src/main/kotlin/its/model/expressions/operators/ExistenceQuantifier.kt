@@ -41,10 +41,9 @@ class ExistenceQuantifier(
         context.add(variable)
         if (selectorExpr != null) {
             val selectorType = selectorExpr.validateAndGetType(domainModel, results, context)
-            results.checkValid(
-                selectorType is BooleanType,
+            results.checkValid(selectorType is BooleanType) {
                 "Selector argument of $description should be of boolean type, but was '$selectorType'"
-            )
+            }
         }
         val conditionType = conditionExpr.validateAndGetType(domainModel, results, context)
         context.remove(variable)

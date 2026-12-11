@@ -45,24 +45,21 @@ class GetExtreme(
         TypedVariable(className, varName).checkValid(domainModel, results, context, this)
         context.variableTypes[varName] = ObjectType(className)
         val conditionType = conditionExpr.validateAndGetType(domainModel, results, context)
-        results.checkValid(
-            conditionType is BooleanType,
+        results.checkValid(conditionType is BooleanType) {
             "Condition argument of $description should be of boolean type, but was '$conditionType'"
-        )
+        }
 
         TypedVariable(className, extremeVarName).checkValid(domainModel, results, context, this)
-        results.checkValid(
-            varName != extremeVarName,
+        results.checkValid(varName != extremeVarName) {
             "General and extreme variable names cannot be equal (were '$varName', in $description)"
-        )
+        }
         context.variableTypes[extremeVarName] = ObjectType(className)
         val extremeConditionType = extremeConditionExpr.validateAndGetType(domainModel, results, context)
         context.variableTypes.remove(extremeVarName)
         context.variableTypes.remove(varName)
-        results.checkValid(
-            extremeConditionType is BooleanType,
+        results.checkValid(extremeConditionType is BooleanType) {
             "Extreme condition argument of $description should be of boolean type, but was '$extremeConditionType'"
-        )
+        }
 
         return ObjectType(className)
     }

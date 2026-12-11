@@ -67,17 +67,15 @@ class AssignProperty(
 
         paramsValues.validateFull(property.paramsDecl, this, domainModel, results, context)
 
-        results.checkConforming(
-            property.kind == PropertyDef.PropertyKind.OBJECT,
+        results.checkConforming(property.kind == PropertyDef.PropertyKind.OBJECT) {
             "Cannot assign a value to a ${property.description}"
-        )
+        }
 
         val propertyType = property.type
         val valueType = valueExpr.validateAndGetType(domainModel, results, context)
-        results.checkConforming(
-            propertyType.castFits(valueType, domainModel),
+        results.checkConforming(propertyType.castFits(valueType, domainModel)) {
             "Cannot assign a value of type $valueType to a property of type $propertyType"
-        )
+        }
 
         return type
     }

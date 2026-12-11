@@ -4,6 +4,11 @@ import its.model.definition.DomainModel
 import its.model.definition.types.DoubleType
 import its.model.definition.types.IntegerType
 import its.model.expressions.InvalidExpressionException
+import its.model.expressions.literals.BooleanLiteral
+import its.model.expressions.literals.IntegerLiteral
+import its.model.expressions.literals.ValueLiteral
+import its.model.expressions.operators.IfThen
+import its.model.expressions.visitors.LiteralBehaviour
 import its.model.nodes.QuestionNode
 import its.model.nodes.xml.DecisionTreeXMLBuilder
 import its.model.nodes.xml.DecisionTreeXMLWriter
@@ -55,6 +60,24 @@ class ArithmeticExpressionTest {
         assertEquals(DoubleType(), OperatorLoqiBuilder.buildExp("(true ? 1 : 2.5) + 1").resolvedType(domain))
     }
 
+    /** При определении числового типа корректного условия валидатор не форматирует его ветви. */
+    @Test
+    fun validConditionalNeedsNoDiagnosticText() {
+        // Arrange.
+        val number = object : ValueLiteral<Int, IntegerType>(1, IntegerType()) {
+            override fun <I> use(behaviour: LiteralBehaviour<I>): I =
+                error("Unexpected rendering of a valid numeric operand")
+        }
+        val expression = IfThen(BooleanLiteral(true), number, IntegerLiteral(2))
+
+        // Act.
+        val (type, results) = expression.validateAndGet(DomainModel())
+
+        // Assert.
+        results.throwAll()
+        assertEquals(IntegerType(), type)
+    }
+
     /** Строки и логические значения нельзя использовать как числа при проверке модели. */
     @Test
     fun arithmeticRejectsNonnumericOperands() {
@@ -62,7 +85,8 @@ class ArithmeticExpressionTest {
         val domain = DomainModel()
 
         // Act & Assert.
-        assertFailsWith<InvalidExpressionException> { OperatorLoqiBuilder.buildExp("1 + '2'").validate(domain) }
+        val error = assertFailsWith<InvalidExpressionException> { OperatorLoqiBuilder.buildExp("1 + '2'").validate(domain) }
+        assertEquals("Operator + requires numeric operands, got 'IntegerType{1}' and 'StringType'", error.message)
         assertFailsWith<InvalidExpressionException> { OperatorLoqiBuilder.buildExp("true - 1").validate(domain) }
     }
 

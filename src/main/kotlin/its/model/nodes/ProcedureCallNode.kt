@@ -25,14 +25,12 @@ class ProcedureCallNode(val procedure: CallableProcedureDef, val arguments: List
         results: DecisionTreeValidationResults,
         context: DecisionTreeContext
     ) {
-        results.checkValid(
-            outcomes.size == 1,
+        results.checkValid(outcomes.size == 1) {
             "Procedure call must have only one outcome"
-        )
-        results.checkValid(
-            outcomes.get(0).key,
+        }
+        results.checkValid(outcomes.get(0).key) {
             "Procedure call outcome must be `true` value (by contract)"
-        )
+        }
         if (arguments.size != procedure.arguments.size && !procedure.varArgs) {
             throw DomainUseException("Argument size mismatch for ${procedure.name} (${procedure.javaClass.name}) (${arguments.size} != ${procedure.arguments.size})")
         }

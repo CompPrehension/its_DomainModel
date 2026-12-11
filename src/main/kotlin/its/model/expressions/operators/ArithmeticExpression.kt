@@ -29,10 +29,9 @@ class ArithmeticExpression(
     ): Type<*> {
         val leftType = left.validateAndGetType(domainModel, results, context)
         val rightType = right.validateAndGetType(domainModel, results, context)
-        results.checkValid(
-            leftType is NumericType && rightType is NumericType,
+        results.checkValid(leftType is NumericType && rightType is NumericType) {
             "Operator ${operation.symbol} requires numeric operands, got '$leftType' and '$rightType'"
-        )
+        }
         return if (leftType is DoubleType || rightType is DoubleType) DoubleType() else IntegerType()
     }
 

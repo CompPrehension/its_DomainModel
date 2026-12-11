@@ -22,7 +22,9 @@ class CallProcedure(val procedure: CallableProcedureDef,
         results: ExpressionValidationResults,
         context: ExpressionContext
     ): Type<*> {
-        results.checkValid(procedure.returnType != null, "Procedure with no return type can't be used as expression");
+        results.checkValid(procedure.returnType != null) {
+            "Procedure with no return type can't be used as expression"
+        }
         if (arguments.size != procedure.arguments.size && !procedure.varArgs) {
             throw DomainUseException("Argument size mismatch for ${procedure.name} (${procedure.javaClass.name}) (${arguments.size} != ${procedure.arguments.size})")
         }

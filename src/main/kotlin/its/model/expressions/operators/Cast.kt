@@ -31,17 +31,15 @@ class Cast(
     ): Type<*> {
         val objType = objectExpr.validateAndGetType(domainModel, results, context)
         val objIsOfObjectType = objType is ObjectType
-        results.checkValid(
-            objIsOfObjectType,
+        results.checkValid(objIsOfObjectType) {
             "Object-argument of $description should be an object, but was $objType"
-        )
+        }
 
         val classType = classExpr.validateAndGetType(domainModel, results, context)
         val classIsOfClassType = classType is ClassType
-        results.checkValid(
-            classIsOfClassType,
+        results.checkValid(classIsOfClassType) {
             "Class-argument of $description should be a class, but was $objType"
-        )
+        }
 
         if (!classIsOfClassType) return ObjectType.untyped()
 
@@ -51,11 +49,10 @@ class Cast(
         objType as ObjectType
         if (!objType.exists(domainModel) || !classType.exists(domainModel)) return type
 
-        results.checkConforming(
-            objType.castFits(type, domainModel),
+        results.checkConforming(objType.castFits(type, domainModel)) {
             "$description casts an object of type '${objType.className}' to type '${classType.className}'," +
                     "which can never succeed, as '${classType.className}' is not a subtype of '${objType.className}'"
-        )
+        }
 
         return type
     }
