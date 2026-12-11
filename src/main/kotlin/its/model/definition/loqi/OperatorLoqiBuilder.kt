@@ -265,6 +265,11 @@ class OperatorLoqiBuilder(
         return DecisionTreeVarLiteral(decisionTreeVarNameResolver.resolve(name))
     }
 
+    override fun visitArithmeticExp(ctx: LoqiGrammarParser.ArithmeticExpContext): Operator {
+        val operation = if (ctx.PLUS() != null) ArithmeticExpression.Operation.ADD else ArithmeticExpression.Operation.SUBTRACT
+        return ArithmeticExpression(visit(ctx.exp(0)), operation, visit(ctx.exp(1)))
+    }
+
     override fun visitCompareExp(ctx: LoqiGrammarParser.CompareExpContext): Operator {
         val operator = if (ctx.GREATER() != null) {
             CompareWithComparisonOperator.ComparisonOperator.Greater
@@ -412,8 +417,8 @@ class OperatorLoqiBuilder(
     }
 
     private fun LoqiGrammarParser.ValueContext.getValueLiteral(): ValueLiteral<*, *> {
-        if (INTEGER() != null) return IntegerLiteral(INTEGER().text.toInt())
-        if (DOUBLE() != null) return DoubleLiteral(DOUBLE().text.toDouble())
+        if (signedInteger() != null) return IntegerLiteral(signedInteger().text.toInt())
+        if (signedDouble() != null) return DoubleLiteral(signedDouble().text.toDouble())
         if (BOOLEAN() != null) return BooleanLiteral(BOOLEAN().text.toBoolean())
         if (STRING() != null) return StringLiteral(STRING().text.extract())
         if (enumValueRef() != null) {

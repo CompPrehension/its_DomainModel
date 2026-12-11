@@ -129,6 +129,13 @@ class ExpressionXMLWriter(document: Document) : XMLWriter(document), OperatorBeh
             .withOperand(op.secondExpr)
     }
 
+    override fun process(op: ArithmeticExpression): Element {
+        return newElement("Arithmetic")
+            .withAttribute("operator", op.operation.name)
+            .withOperand(op.left)
+            .withOperand(op.right)
+    }
+
     override fun process(op: Compare): Element {
         return newElement("Compare")
             .withOperand(op.firstExpr)

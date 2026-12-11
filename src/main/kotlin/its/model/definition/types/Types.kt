@@ -141,6 +141,12 @@ sealed class NumericType<T : Number>(
         return this.range.contains(subType.range)
     }
 
+    override fun findCommonSupertype(other: Type<*>, inDomainModel: DomainModel): Type<*>? {
+        val common = super.findCommonSupertype(other, inDomainModel)
+        if (common != null || other !is NumericType) return common
+        return if (this is DoubleType || other is DoubleType) DoubleType() else IntegerType()
+    }
+
     override fun isDiscrete(): Boolean {
         return range is DiscreteRange
     }

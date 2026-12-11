@@ -386,6 +386,13 @@ object ExpressionXMLBuilder : XMLBuilder<ExpressionXMLBuilder.ExpressionBuildCon
         )
     }
 
+    @BuildForTags(["Arithmetic"])
+    @BuildingClass(ArithmeticExpression::class)
+    private fun buildArithmetic(el: ExpressionBuildContext): ArithmeticExpression {
+        val operation = ArithmeticExpression.Operation.valueOf(el.getRequiredAttribute("operator"))
+        return ArithmeticExpression(el.op(0), operation, el.op(1))
+    }
+
     @BuildForTags(["Compare"])
     private fun buildCompare(el: ExpressionBuildContext): Operator {
         val opString = el.findAttribute("operator")

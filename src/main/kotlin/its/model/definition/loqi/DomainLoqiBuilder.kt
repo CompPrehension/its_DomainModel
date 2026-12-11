@@ -301,13 +301,13 @@ class DomainLoqiBuilder private constructor(
     }
 
     private fun IntRangeContext.getRange(): Range {
-        return if (intList() != null) DiscreteRange(intList().INTEGER().map { it.text.toDouble() }.toSet())
+        return if (intList() != null) DiscreteRange(intList().signedInteger().map { it.text.toDouble() }.toSet())
         else {
             val start =
-                if (intRangeStart().INTEGER() != null) intRangeStart().INTEGER().text.toDouble()
+                if (intRangeStart().signedInteger() != null) intRangeStart().signedInteger().text.toDouble()
                 else Double.NEGATIVE_INFINITY
             val end =
-                if (INTEGER() != null) INTEGER().text.toDouble()
+                if (signedInteger() != null) signedInteger().text.toDouble()
                 else Double.POSITIVE_INFINITY
 
             if (start.isInfinite() && end.isInfinite()) AnyNumber
@@ -316,13 +316,13 @@ class DomainLoqiBuilder private constructor(
     }
 
     private fun DoubleRangeContext.getRange(): Range {
-        return if (doubleList() != null) DiscreteRange(doubleList().DOUBLE().map { it.text.toDouble() }.toSet())
+        return if (doubleList() != null) DiscreteRange(doubleList().signedDouble().map { it.text.toDouble() }.toSet())
         else {
             val start =
-                if (doubleRangeStart().DOUBLE() != null) doubleRangeStart().DOUBLE().text.toDouble()
+                if (doubleRangeStart().signedDouble() != null) doubleRangeStart().signedDouble().text.toDouble()
                 else Double.NEGATIVE_INFINITY
             val end =
-                if (DOUBLE() != null) DOUBLE().text.toDouble()
+                if (signedDouble() != null) signedDouble().text.toDouble()
                 else Double.POSITIVE_INFINITY
 
             if (start.isInfinite() && end.isInfinite()) AnyNumber
@@ -331,8 +331,8 @@ class DomainLoqiBuilder private constructor(
     }
 
     private fun ValueContext.getTypeAndValue(): TypeAndValue<*> {
-        if (INTEGER() != null) return TypeAndValue(IntegerType(), INTEGER().text.toInt())
-        if (DOUBLE() != null) return TypeAndValue(DoubleType(), DOUBLE().text.toDouble())
+        if (signedInteger() != null) return TypeAndValue(IntegerType(), signedInteger().text.toInt())
+        if (signedDouble() != null) return TypeAndValue(DoubleType(), signedDouble().text.toDouble())
         if (BOOLEAN() != null) return TypeAndValue(BooleanType, BOOLEAN().text.toBoolean())
         if (STRING() != null) return TypeAndValue(StringType, STRING().text.extract())
         if (enumValueRef() != null) {

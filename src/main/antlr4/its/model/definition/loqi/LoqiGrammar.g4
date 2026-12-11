@@ -129,18 +129,18 @@ type : id       //ссылка на Enum
      ;
 
 intType : INT_TYPE intRange? ;
-intRange : '[' intRangeStart ',' INTEGER? ']'
+intRange : '[' intRangeStart ',' signedInteger? ']'
          | '{' intList '}'
          ;
-intRangeStart : INTEGER? ; //костыль, чтобы в коде можно было отличить первую границу от второй
-intList : INTEGER (',' INTEGER)* ','? ;
+intRangeStart : signedInteger? ; //костыль, чтобы в коде можно было отличить первую границу от второй
+intList : signedInteger (',' signedInteger)* ','? ;
 
 doubleType : DOUBLE_TYPE doubleRange? ;
-doubleRange : '[' doubleRangeStart ',' DOUBLE? ']'
+doubleRange : '[' doubleRangeStart ',' signedDouble? ']'
          | '{' doubleList '}'
          ;
-doubleRangeStart : DOUBLE? ; //костыль, чтобы в коде можно было отличить первую границу от второй
-doubleList : DOUBLE (',' DOUBLE)* ','? ;
+doubleRangeStart : signedDouble? ; //костыль, чтобы в коде можно было отличить первую границу от второй
+doubleList : signedDouble (',' signedDouble)* ','? ;
 
 //Меняя состав или порядок приоритета выражений не забудьте поменять OperatorLoqiWriter
 exp
@@ -157,6 +157,7 @@ exp
     | exp '=>' ID paramsValuesExpr? '(' relationshipObjectArgs ')' '.' ID  #getRelationshipParamExp
     | exp '=>' ID paramsValuesExpr? '(' relationshipObjectArgs? ')'        #checkRelationshipExp
     | NOT exp                       #notExp
+    | exp (PLUS | MINUS) exp        #arithmeticExp
     | exp IS exp                    #isExp
     | exp (GREATER|LESS|GTE|LTE) exp   #compareExp
     | exp '.' COMPARE '(' exp ')'   #threewayCompareExp
@@ -185,8 +186,11 @@ relationshipObjectArgs : exp (',' exp)* ','? ;
 
 namedParamValueExpr : ID '=' exp ;
 
-value : INTEGER
-      | DOUBLE
+signedInteger : MINUS? INTEGER ;
+signedDouble : MINUS? DOUBLE ;
+
+value : signedInteger
+      | signedDouble
       | BOOLEAN
       | STRING
       | enumValueRef
@@ -425,6 +429,8 @@ CORRECT : 'correct' ;
 ERROR : 'error' ;
 
 EQ : '==' ;
+PLUS : '+' ;
+MINUS : '-' ;
 NOT_EQ : '!=' ;
 GREATER : '>' ;
 LESS : '<' ;

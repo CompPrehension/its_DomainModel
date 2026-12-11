@@ -178,6 +178,10 @@ class OperatorLoqiWriter private constructor(
         writeBinaryOperator(op, op.objectExpr, "is", op.classExpr)
     }
 
+    override fun process(op: ArithmeticExpression) {
+        writeBinaryOperator(op, op.left, op.operation.symbol, op.right)
+    }
+
     override fun process(op: Compare) {
         writeAndContinue(asString { op.firstExpr.writeLeft(op) },
             ".compare" + asString { op.secondExpr.writeEnclosed() })
@@ -473,6 +477,7 @@ class OperatorLoqiWriter private constructor(
         GETTER,
         RELATIONAL,
         NOT,
+        ARITHMETIC,
         MAGNITUDE_COMPARISON,
         EQUALITY,
         CAST,
@@ -511,6 +516,7 @@ class OperatorLoqiWriter private constructor(
         override fun process(op: GetRelationshipParamValue) = Precedence.RELATIONAL
 
         override fun process(op: LogicalNot) = Precedence.NOT
+        override fun process(op: ArithmeticExpression) = Precedence.ARITHMETIC
 
         override fun process(op: CheckClass) = Precedence.MAGNITUDE_COMPARISON
         override fun process(op: Compare) = Precedence.MAGNITUDE_COMPARISON

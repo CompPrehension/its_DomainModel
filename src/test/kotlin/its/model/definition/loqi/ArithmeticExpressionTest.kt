@@ -1,0 +1,90 @@
+package its.model.definition.loqi
+
+import its.model.definition.DomainModel
+import its.model.definition.types.DoubleType
+import its.model.definition.types.IntegerType
+import its.model.expressions.InvalidExpressionException
+import its.model.nodes.QuestionNode
+import its.model.nodes.xml.DecisionTreeXMLBuilder
+import its.model.nodes.xml.DecisionTreeXMLWriter
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+
+class ArithmeticExpressionTest {
+
+    /** Правило выбора позиции, записанное лямбдой, сохраняется при обмене деревом через LOQI и XML. */
+    @Test
+    fun computedPositionSurvivesTreeRoundTrip() {
+        // Arrange.
+        val domain = DomainLoqiBuilder.buildDomain("""
+            class Container { rel item<index: int>(Item); }
+            class Item { obj prop position: int; }
+        """.reader())
+        val tree = TreeLoqiBuilder.buildTree("""
+            lambda offset(i: int, n: int) = i-(n-1)+2;
+            tpg AtOffset(C: Container, I: Item) {
+                ask (C->item<offset(I.position, 4)> == I) {
+                    true -> { conclude: correct };
+                    false -> { conclude: error };
+                }
+            }
+        """.reader())
+
+        // Act.
+        val xml = DecisionTreeXMLWriter.decisionTreeToXmlString(tree)
+        val loqi = TreeLoqiWriter.getWrittenTree(DecisionTreeXMLBuilder.fromXMLString(xml))
+        val restored = TreeLoqiBuilder.buildTree(loqi.reader())
+        restored.validate(domain)
+
+        // Assert.
+        val question = restored.mainBranch.start as QuestionNode
+        assertEquals("C->item<I.position - (4 - 1) + 2> == I", question.expr.description)
+    }
+
+    /** При смешении числовых типов результат вещественный, а целый индекс остаётся целым. */
+    @Test
+    fun arithmeticPreservesIntegerIndicesAndPromotesMixedNumbers() {
+        // Arrange.
+        val domain = DomainModel()
+
+        // Act & Assert.
+        assertEquals(IntegerType(), OperatorLoqiBuilder.buildExp("-2147483648--1").resolvedType(domain))
+        assertEquals(DoubleType(), OperatorLoqiBuilder.buildExp("1 - 2.5").resolvedType(domain))
+        assertEquals(DoubleType(), OperatorLoqiBuilder.buildExp("-3.5 + 2").resolvedType(domain))
+        assertEquals(DoubleType(), OperatorLoqiBuilder.buildExp("(true ? 1 : 2.5) + 1").resolvedType(domain))
+    }
+
+    /** Строки и логические значения нельзя использовать как числа при проверке модели. */
+    @Test
+    fun arithmeticRejectsNonnumericOperands() {
+        // Arrange.
+        val domain = DomainModel()
+
+        // Act & Assert.
+        assertFailsWith<InvalidExpressionException> { OperatorLoqiBuilder.buildExp("1 + '2'").validate(domain) }
+        assertFailsWith<InvalidExpressionException> { OperatorLoqiBuilder.buildExp("true - 1").validate(domain) }
+    }
+
+    /** Знак числового значения сохраняется в фактах ситуации и допускается на границе диапазона. */
+    @Test
+    fun situationRecordsNegativeValues() {
+        // Arrange.
+        val source = """
+            class Position {
+                obj prop index: int[-5, 5];
+                obj prop offset: double[-2.5, 2.5];
+            }
+            obj last: Position { index = -1; offset = -1.5; }
+        """
+
+        // Act.
+        val domain = DomainLoqiBuilder.buildDomain(source.reader())
+        domain.validateAndThrow()
+
+        // Assert.
+        val last = domain.objects.get("last")!!
+        assertEquals(-1, last.getPropertyValue("index"))
+        assertEquals(-1.5, last.getPropertyValue("offset"))
+    }
+}

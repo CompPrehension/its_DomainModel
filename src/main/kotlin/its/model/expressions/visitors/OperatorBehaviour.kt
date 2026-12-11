@@ -17,6 +17,7 @@ interface OperatorBehaviour<Info> : LiteralBehaviour<Info> {
     fun process(op: CheckRelationship): Info
     fun process(op: GetRelationshipParamValue): Info
     fun process(op: Compare): Info
+    fun process(op: ArithmeticExpression): Info
     fun process(op: CompareWithComparisonOperator): Info
     fun process(op: ExistenceQuantifier): Info
     fun process(op: ForAllQuantifier): Info

@@ -23,12 +23,12 @@
 2\. Также в pom.xml указать репозиторий как зависимость:
 ```xml
 <dependency>
-	<groupId>com.github.Max-Person</groupId>
+	<groupId>com.github.CompPrehension</groupId>
 	<artifactId>its_DomainModel</artifactId>
 	<version>...</version>
 </dependency>
 ```
-- В качестве версии JitPack может принимать название ветки, тег (release tag), или хэш коммита. Для данных проектов я рекомендую указывать тег последней версии (см. [tags](https://github.com/Max-Person/its_DomainModel/tags)), чтобы ваш проект не сломался с обновлением библиотек.
+- В качестве версии JitPack может принимать название ветки, тег (release tag), или хэш коммита. Для данных проектов я рекомендую указывать тег последней версии (см. [tags](https://github.com/CompPrehension/its_DomainModel/tags)), чтобы ваш проект не сломался с обновлением библиотек.
 
 
 3\. В IntelliJ IDEA надо обновить зависимости Maven (Maven -> Reload All Maven Projects), и все, данный проект настроен для использования в качестве библиотеки.
