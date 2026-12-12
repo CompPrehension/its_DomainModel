@@ -98,13 +98,21 @@ class OperatorLoqiWriter private constructor(
         write("obj:${literal.name.toLoqiName()}")
     }
 
-    private fun writeParams(paramsValuesExprList: ParamsValuesExprList) {
+    private fun writeParams(paramsValuesExprList: ParamsValuesExprList, forProperty: Boolean = false) {
         if (paramsValuesExprList.getExprList().isEmpty()) {
             return
         }
         val paramsStrings = when (paramsValuesExprList) {
             is OrderedParamsValuesExprList -> {
-                paramsValuesExprList.values.map { asString { it.write() } }
+                paramsValuesExprList.values.map { argument ->
+                    asString {
+                        // Без скобок A.p<(x and y)> - 1 прочитается как два сравнения.
+                        if (forProperty && argument.getPrecedence().level <= Precedence.MAGNITUDE_COMPARISON.level)
+                            argument.writeEnclosed()
+                        else
+                            argument.write()
+                    }
+                }
             }
 
             is NamedParamsValuesExprList -> {
@@ -136,7 +144,7 @@ class OperatorLoqiWriter private constructor(
             asString { op.objectExpr.writeLeft(op) },
             "."
                 + op.propertyName.toLoqiName()
-                + asString { writeParams(op.paramsValues) })
+                + asString { writeParams(op.paramsValues, forProperty = true) })
     }
 
     override fun process(op: CheckRelationship) {

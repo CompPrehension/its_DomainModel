@@ -4,6 +4,7 @@ import its.model.definition.DomainModel
 import its.model.definition.types.AnyType
 import its.model.definition.types.BooleanType
 import its.model.definition.types.NoneType
+import its.model.definition.types.NumericType
 import its.model.definition.types.Type
 import its.model.expressions.ExpressionContext
 import its.model.expressions.ExpressionValidationResults
@@ -50,6 +51,9 @@ class IfThen(
             "The alternatives of a $description have incompatible types"
         }
 
+        if (commonSupertype is NumericType) {
+            results.inferredTypes?.record(this, commonSupertype)
+        }
         return commonSupertype ?: thenType
     }
 

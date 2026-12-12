@@ -8,10 +8,12 @@ import its.model.definition.compat.DomainDictionariesRDFBuilder
 import its.model.definition.loqi.DomainLoqiBuilder
 import its.model.definition.loqi.DomainLoqiWriter
 import its.model.definition.loqi.TreeLoqiBuilder
+import its.model.expressions.ExpressionTypes
 import its.model.expressions.operators.CallProcedure
 import its.model.nodes.DecisionTree
 import its.model.nodes.DecisionTreeContext
 import its.model.nodes.DecisionTreeElement
+import its.model.nodes.DecisionTreeValidationResults
 import its.model.nodes.InvalidDecisionTreeException
 import its.model.nodes.ProcedureCallNode
 import its.model.nodes.xml.DecisionTreeXMLBuilder
@@ -30,6 +32,12 @@ class DomainSolvingModel(
     val tagsData: Map<String, DomainModel>,
     val decisionTrees: Map<String, DecisionTree>,
 ) {
+    // У модели без тегов одна схема. При повторной проверке заменяем весь результат только после успеха.
+    @Volatile
+    private var expressionTypesByTag: Map<String?, ExpressionTypes> = emptyMap()
+
+    val expressionTypes: ExpressionTypes
+        get() = expressionTypesByTag[UNTAGGED] ?: ExpressionTypes.EMPTY
 
     enum class BuildMethod {
         LOQI,
@@ -80,6 +88,8 @@ class DomainSolvingModel(
 
 
     companion object {
+        private val UNTAGGED: String? = null
+
        private fun normalizeTreeName(fileName: String): String {
             return when (fileName) {
                 "tree", "main" -> ""
@@ -191,15 +201,17 @@ class DomainSolvingModel(
         domainModel.validateAndThrow()
         //Вызовы процедур в выражениях деревьев не зависят от модели, поэтому достаточно результата последней проверки
         val expressionProcedureCalls = mutableMapOf<String, List<CallProcedure>>()
-        tagsData.keys.forEach { tagName ->
-            val mergedTagDomain = getMergedTagDomain(tagName)
-            mergedTagDomain.validateAndThrow() //Деревья должны корректно работать со всеми теговыми моделями
-            validateLeafClassesDefineAllValues(mergedTagDomain, tagName)
-            validateDecisionTrees(mergedTagDomain, expressionProcedureCalls)
-        }
-        if(tagsData.isEmpty()){
-            validateLeafClassesDefineAllValues(domainModel, null)
-            validateDecisionTrees(domainModel, expressionProcedureCalls)
+        val types = buildMap<String?, ExpressionTypes> {
+            if (tagsData.isEmpty()) {
+                validateLeafClassesDefineAllValues(domainModel, null)
+                put(UNTAGGED, validateDecisionTrees(domainModel, expressionProcedureCalls))
+            }
+            for (tagName in tagsData.keys) {
+                val mergedTagDomain = getMergedTagDomain(tagName)
+                mergedTagDomain.validateAndThrow() //Деревья должны корректно работать со всеми теговыми моделями
+                validateLeafClassesDefineAllValues(mergedTagDomain, tagName)
+                put(tagName, validateDecisionTrees(mergedTagDomain, expressionProcedureCalls))
+            }
         }
         if (!debug) {
             decisionTrees.forEach { (treeName, tree) ->
@@ -217,6 +229,7 @@ class DomainSolvingModel(
                 }
             }
         }
+        expressionTypesByTag = types
         return this
     }
 
@@ -227,12 +240,14 @@ class DomainSolvingModel(
     private fun validateDecisionTrees(
         domain: DomainModel,
         expressionProcedureCalls: MutableMap<String, List<CallProcedure>>,
-    ) {
+    ): ExpressionTypes {
+        val results = DecisionTreeValidationResults(throwImmediately = true)
         decisionTrees.forEach { (treeName, tree) ->
             val context = DecisionTreeContext()
-            tree.validate(domain, context)
+            tree.validate(domain, results, context)
             expressionProcedureCalls[treeName] = context.expressionProcedureCalls
         }
+        return results.expressionTypes
     }
 
     // Объекты появляются только в ситуациях, поэтому в модели конкретным считается лист иерархии классов.
@@ -274,6 +289,13 @@ class DomainSolvingModel(
     fun getMergedTagDomain(name: String): DomainModel {
         require(tagsData.containsKey(name)) { "DomainSolvingModel does not have a tag Domain model named '$name'" }
         return domainModel.copy().apply { addMerge(tagsData[name]!!) }
+    }
+
+    /** Модель решения для одной ситуации с определениями и типами выражений выбранного тега. */
+    fun forTag(name: String): DomainSolvingModel {
+        val model = DomainSolvingModel(getMergedTagDomain(name), emptyMap(), decisionTrees)
+        expressionTypesByTag[name]?.let { model.expressionTypesByTag = mapOf(UNTAGGED to it) }
+        return model
     }
 
 }

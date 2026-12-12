@@ -1,6 +1,7 @@
 package its.model.definition.loqi
 
 import its.model.definition.DomainModel
+import its.model.definition.DomainNonConformityException
 import its.model.definition.types.DoubleType
 import its.model.definition.types.IntegerType
 import its.model.expressions.InvalidExpressionException
@@ -17,6 +18,52 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class ArithmeticExpressionTest {
+
+    /** Проверка диапазона с отрицательной границей сохраняет оба сравнения после записи в LOQI. */
+    @Test
+    fun negativeLowerBoundSurvivesTreeRoundTrip() {
+        // Arrange.
+        val domain = DomainLoqiBuilder.buildDomain("class Item { obj prop i: int; }".reader())
+        val tree = TreeLoqiBuilder.buildTree("""
+            tpg InRange(A: Item) {
+                ask (A.i < 5 and (A.i > -1)) {
+                    true -> { conclude: correct };
+                    false -> { conclude: error };
+                }
+            }
+        """.reader())
+
+        // Act.
+        val restored = TreeLoqiBuilder.buildTree(TreeLoqiWriter.getWrittenTree(tree).reader())
+        restored.validate(domain)
+
+        // Assert.
+        val question = restored.mainBranch.start as QuestionNode
+        assertEquals("A.i < 5 and A.i > -1", question.expr.description)
+        assertEquals("A.i < 5 or A.i > -0.5", OperatorLoqiBuilder.buildExp("A.i<5 or A.i>-0.5").description)
+    }
+
+    /** После чтения параметризованного свойства знак минус задаёт вычитание. */
+    @Test
+    fun subtractFromIndexedProperty() {
+        // Arrange.
+        val domain = DomainLoqiBuilder.buildDomain("""
+            class Item {
+                obj prop p<index: int{-1, 1}>: int;
+                obj prop q<enabled: bool>: int;
+            }
+            obj a: Item { p<-1> = 2; p<1> = 3; q<true> = 4; q<false> = 5; }
+        """.reader())
+
+        // Act & Assert.
+        for (source in listOf("obj:a.p<1> - 1", "obj:a.p<-1>-1", "obj:a.q<(true and false)> - 1")) {
+            val saved = OperatorLoqiBuilder.buildExp(source).description
+            assertEquals(IntegerType(), OperatorLoqiBuilder.buildExp(saved).resolvedType(domain))
+        }
+        assertFailsWith<DomainNonConformityException> {
+            OperatorLoqiBuilder.buildExp("obj:a.p<0> - 1").validate(domain)
+        }
+    }
 
     /** Правило выбора позиции, записанное лямбдой, сохраняется при обмене деревом через LOQI и XML. */
     @Test
@@ -88,6 +135,32 @@ class ArithmeticExpressionTest {
         val error = assertFailsWith<InvalidExpressionException> { OperatorLoqiBuilder.buildExp("1 + '2'").validate(domain) }
         assertEquals("Operator + requires numeric operands, got 'IntegerType{1}' and 'StringType'", error.message)
         assertFailsWith<InvalidExpressionException> { OperatorLoqiBuilder.buildExp("true - 1").validate(domain) }
+    }
+
+    /** Присваивание допустимо, если весь диапазон источника укладывается в диапазон свойства, включая границы. */
+    @Test
+    fun assignmentRequiresFullRangeContainment() {
+        // Arrange.
+        val domain = DomainLoqiBuilder.buildDomain("""
+            class Item {
+                obj prop full: int[0, 10];
+                obj prop middle: int[2, 5];
+                obj prop left: int[0, 5];
+                obj prop right: int[2, 10];
+            }
+            obj a: Item { full = 3; middle = 3; left = 3; right = 3; }
+        """.reader())
+
+        // Act & Assert.
+        OperatorLoqiBuilder.buildExp("obj:a.full = obj:a.middle").validate(domain)
+        OperatorLoqiBuilder.buildExp("obj:a.full = obj:a.left").validate(domain)
+        OperatorLoqiBuilder.buildExp("obj:a.full = obj:a.right").validate(domain)
+        assertFailsWith<DomainNonConformityException> {
+            OperatorLoqiBuilder.buildExp("obj:a.middle = obj:a.left").validate(domain)
+        }
+        assertFailsWith<DomainNonConformityException> {
+            OperatorLoqiBuilder.buildExp("obj:a.middle = obj:a.right").validate(domain)
+        }
     }
 
     /** Знак числового значения сохраняется в фактах ситуации и допускается на границе диапазона. */

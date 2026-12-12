@@ -143,7 +143,7 @@ doubleRangeStart : signedDouble? ; //костыль, чтобы в коде мо
 doubleList : signedDouble (',' signedDouble)* ','? ;
 
 //Меняя состав или порядок приоритета выражений не забудьте поменять OperatorLoqiWriter
-exp
+operand
     : value                         #valueLiteral
     | ID                            #treeVar
     | CLASS':'ID                    #classLiteral
@@ -151,31 +151,37 @@ exp
     | '$'ID                         #variable
     | namespaceResolution '(' callArgs? ')' #callExpr
     | '(' exp ')'                   #parenthesisExp
-    | exp '->' ID paramsValuesExpr?                   #getByRelationship
-    | exp '.'  ID paramsValuesExpr?                    #getProperty
-    | exp '.' CLASS '(' ')'                     #getClassExp
-    | exp '=>' ID paramsValuesExpr? '(' relationshipObjectArgs ')' '.' ID  #getRelationshipParamExp
-    | exp '=>' ID paramsValuesExpr? '(' relationshipObjectArgs? ')'        #checkRelationshipExp
-    | NOT exp                       #notExp
-    | exp (PLUS | MINUS) exp        #arithmeticExp
-    | exp IS exp                    #isExp
-    | exp (GREATER|LESS|GTE|LTE) exp   #compareExp
+    | operand '->' ID paramsValuesExpr?              #getByRelationship
+    // Нежадный выбор оставляет '<' для сравнения в A.i < 5 and A.i > -1.
+    | operand '.' ID paramsValuesExpr??              #getProperty
+    | operand '.' CLASS '(' ')'                      #getClassExp
+    | operand '=>' ID paramsValuesExpr? '(' relationshipObjectArgs ')' '.' ID  #getRelationshipParamExp
+    | operand '=>' ID paramsValuesExpr? '(' relationshipObjectArgs? ')'        #checkRelationshipExp
+    | NOT operand                       #notExp
+    | operand (PLUS | MINUS) operand     #arithmeticExp
+    | operand IS operand                 #isExp
+    | FIND ID ID '{' exp '}'                    #findByConditionExp
+    | FIND_EXTREME ID '[' exp ']' AMONG ID ID '{' exp '}'      #findExtremeExp
+    | FOR_ANY ID ID ('[' exp ']')? '{' exp '}'                      #existQuantifierExp
+    | FOR_ALL ID ID ('[' exp ']')? '{' exp '}'                    #forAllQuantifierExp
+    | '+' OBJ ':' id '(' ('{' dynamicObjStatement* '}')? metadataSection? ')' #addNewObjectExp
+    | IF '(' exp ')' exp (ELSE exp )?                  #ifExp
+    | '{' ( exp (';' exp)* ';'? )? '}'                 #blockExp
+    ;
+
+// Сравнения не образуют цепочек: A.p<1> - 1 допускает только вычитание.
+// Внутри параметра '>' в первую очередь закрывает список аргументов.
+exp
+    : operand ((GREATER|LESS|GTE|LTE) operand)??    #compareExp
     | exp '.' COMPARE '(' exp ')'   #threewayCompareExp
     | exp (EQ|NOT_EQ) exp           #equalityExp
     | exp AS exp                   #castExp
     | exp AND exp                   #andExp
     | exp OR exp                    #orExp
-    | FIND ID ID '{' exp '}'                    #findByConditionExp
-    | FIND_EXTREME ID '[' exp ']' AMONG ID ID '{' exp '}'      #findExtremeExp
-    | FOR_ANY ID ID ('[' exp ']')? '{' exp '}'                      #existQuantifierExp
-    | FOR_ALL ID ID ('[' exp ']')? '{' exp '}'                    #forAllQuantifierExp
     | <assoc=right>  exp '?' exp ':' exp                    #ternaryIfExp
-    | '+' OBJ ':' id '(' ('{' dynamicObjStatement* '}')? metadataSection? ')' #addNewObjectExp
     | exp '+=>' ID paramsValuesExpr? '(' (exp ',')* exp ')'    #addRelationshipExp
     | exp '-=>' ID paramsValuesExpr? '(' (exp ',')* exp ')'    #removeRelationshipExp
     | <assoc=right> exp '=' exp                             #assignExp
-    | <assoc=right> IF '(' exp ')' exp (ELSE exp )?                  #ifExp
-    | '{' ( exp (';' exp)* ';'? )? '}'                                    #blockExp
     ;
 
 paramsValuesExpr : '<' (namedParamValueExpr (',' namedParamValueExpr)* ','?) ? '>' #namedParamsValuesExpr

@@ -49,7 +49,7 @@ class DiscreteRange(val values: Set<Double>) : Range() {
             return other.boundaries.first == other.boundaries.second
                     && this.contains(other.boundaries.first)
 
-        return other is DiscreteRange && other.values == this.values
+        return other is DiscreteRange && values.containsAll(other.values)
     }
 
     override val modString: String
@@ -90,7 +90,8 @@ class ContinuousRange(boundaries: Pair<Double, Double>) : Range() {
     override fun contains(other: Range): Boolean {
         return when (other) {
             AnyNumber -> boundaries.first == Double.NEGATIVE_INFINITY && boundaries.second == Double.POSITIVE_INFINITY
-            is ContinuousRange -> this.boundaries == other.boundaries
+            is ContinuousRange -> boundaries.first <= other.boundaries.first
+                    && other.boundaries.second <= boundaries.second
             is DiscreteRange -> other.values.all { this.contains(it) }
         }
     }

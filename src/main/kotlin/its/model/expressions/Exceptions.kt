@@ -9,8 +9,13 @@ open class InvalidExpressionException : InvalidDomainConstructException {
     constructor(message: String, cause: Throwable) : super(message, cause)
 }
 
-class ExpressionValidationResults(throwImmediately: Boolean = false) :
-    DomainConstructValidationResults(throwImmediately) {
+class ExpressionValidationResults internal constructor(
+    throwImmediately: Boolean,
+    internal val inferredTypes: ExpressionTypes.Builder?,
+) : DomainConstructValidationResults(throwImmediately) {
+    @JvmOverloads
+    constructor(throwImmediately: Boolean = false) : this(throwImmediately, null)
+
     override fun createInvalid(message: String): InvalidDomainConstructException {
         return InvalidExpressionException(message)
     }

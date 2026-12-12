@@ -119,7 +119,7 @@ class OperatorLoqiBuilder(
     }
 
     override fun visitGetProperty(ctx: LoqiGrammarParser.GetPropertyContext): Operator {
-        return GetPropertyValue(visit(ctx.exp()), ctx.ID().getName(), getParamsValues(ctx.paramsValuesExpr()))
+        return GetPropertyValue(visit(ctx.operand()), ctx.ID().getName(), getParamsValues(ctx.paramsValuesExpr()))
     }
 
     override fun visitAndExp(ctx: LoqiGrammarParser.AndExpContext): Operator {
@@ -131,7 +131,7 @@ class OperatorLoqiBuilder(
     }
 
     override fun visitGetClassExp(ctx: LoqiGrammarParser.GetClassExpContext): Operator {
-        return GetClass(visit(ctx.exp()))
+        return GetClass(visit(ctx.operand()))
     }
 
     override fun visitValueLiteral(ctx: LoqiGrammarParser.ValueLiteralContext): Operator {
@@ -169,7 +169,7 @@ class OperatorLoqiBuilder(
 
     override fun visitGetRelationshipParamExp(ctx: LoqiGrammarParser.GetRelationshipParamExpContext): Operator {
         return GetRelationshipParamValue(
-            visit(ctx.exp()),
+            visit(ctx.operand()),
             ctx.ID(0).getName(),
             getParamsValues(ctx.paramsValuesExpr()),
             ctx.relationshipObjectArgs().exp().map { visit(it) },
@@ -179,7 +179,7 @@ class OperatorLoqiBuilder(
 
     override fun visitCheckRelationshipExp(ctx: LoqiGrammarParser.CheckRelationshipExpContext): Operator {
         return CheckRelationship(
-            visit(ctx.exp()),
+            visit(ctx.operand()),
             ctx.ID().getName(),
             getParamsValues(ctx.paramsValuesExpr()),
             ctx.relationshipObjectArgs()?.exp()?.map { visit(it) } ?: emptyList()
@@ -246,11 +246,11 @@ class OperatorLoqiBuilder(
     }
 
     override fun visitNotExp(ctx: LoqiGrammarParser.NotExpContext): Operator {
-        return LogicalNot(visit(ctx.exp()))
+        return LogicalNot(visit(ctx.operand()))
     }
 
     override fun visitIsExp(ctx: LoqiGrammarParser.IsExpContext): Operator {
-        return CheckClass(visit(ctx.exp(0)), visit(ctx.exp(1)))
+        return CheckClass(visit(ctx.operand(0)), visit(ctx.operand(1)))
     }
 
     override fun visitTreeVar(ctx: LoqiGrammarParser.TreeVarContext): Operator {
@@ -267,10 +267,12 @@ class OperatorLoqiBuilder(
 
     override fun visitArithmeticExp(ctx: LoqiGrammarParser.ArithmeticExpContext): Operator {
         val operation = if (ctx.PLUS() != null) ArithmeticExpression.Operation.ADD else ArithmeticExpression.Operation.SUBTRACT
-        return ArithmeticExpression(visit(ctx.exp(0)), operation, visit(ctx.exp(1)))
+        return ArithmeticExpression(visit(ctx.operand(0)), operation, visit(ctx.operand(1)))
     }
 
     override fun visitCompareExp(ctx: LoqiGrammarParser.CompareExpContext): Operator {
+        val left = visit(ctx.operand(0))
+        val right = ctx.operand(1) ?: return left
         val operator = if (ctx.GREATER() != null) {
             CompareWithComparisonOperator.ComparisonOperator.Greater
         } else if (ctx.GTE() != null) {
@@ -280,7 +282,7 @@ class OperatorLoqiBuilder(
         } else {
             CompareWithComparisonOperator.ComparisonOperator.LessEqual
         }
-        return CompareWithComparisonOperator(visit(ctx.exp(0)), operator, visit(ctx.exp(1)))
+        return CompareWithComparisonOperator(left, operator, visit(right))
     }
 
     override fun visitBlockExp(ctx: LoqiGrammarParser.BlockExpContext): Operator {
@@ -340,7 +342,7 @@ class OperatorLoqiBuilder(
     }
 
     override fun visitGetByRelationship(ctx: LoqiGrammarParser.GetByRelationshipContext): Operator {
-        return GetByRelationship(visit(ctx.exp()), ctx.ID().getName(), getParamsValues(ctx.paramsValuesExpr()))
+        return GetByRelationship(visit(ctx.operand()), ctx.ID().getName(), getParamsValues(ctx.paramsValuesExpr()))
     }
 
     override fun visitCallExpr(ctx: LoqiGrammarParser.CallExprContext): Operator {

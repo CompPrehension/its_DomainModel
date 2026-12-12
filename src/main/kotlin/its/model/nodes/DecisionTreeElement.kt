@@ -7,6 +7,7 @@ import its.model.definition.MetaData
 import its.model.definition.MetaOwner
 import its.model.definition.types.Type
 import its.model.expressions.ExpressionContext
+import its.model.expressions.ExpressionValidationResults
 import its.model.expressions.Operator
 import its.model.expressions.operators.CallProcedure
 import kotlin.properties.Delegates
@@ -102,8 +103,10 @@ sealed class DecisionTreeElement : MetaOwner, Describable {
         context: DecisionTreeContext,
         withVariables: List<TypedVariable> = emptyList(),
     ): Type<*> {
-        val (exprType, exprResults) = this.validateAndGet(
+        val exprResults = ExpressionValidationResults(throwImmediately = false, inferredTypes = results.inferredTypes)
+        val exprType = validateAndGetType(
             domainModel,
+            exprResults,
             ExpressionContext.from(context).apply { withVariables.forEach { add(it) } }
         )
         results.addAll(exprResults)

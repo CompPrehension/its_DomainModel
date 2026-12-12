@@ -12,6 +12,8 @@ import its.model.expressions.Operator
  * Вспомогательный класс для указания списка параметров в выражениях. См. [ParamsDecl] и [ParamsValues]
  */
 sealed class ParamsValuesExprList {
+    protected abstract val size: Int
+
     abstract fun asMap(paramsDecl: ParamsDecl): Map<String, Operator>
 
     abstract fun getExprList(): List<Operator>
@@ -25,9 +27,8 @@ sealed class ParamsValuesExprList {
     ) {
         validatePartial(paramsDecl, mainOperator, domainModel, results, context)
         //слишком мало параметров
-        val values = this.asMap(paramsDecl)
-        results.checkConforming(values.size >= paramsDecl.size) {
-            "Too few params are given for ${mainOperator.description}, expected ${paramsDecl.size}, but ${values.size} are present"
+        results.checkConforming(size >= paramsDecl.size) {
+            "Too few params are given for ${mainOperator.description}, expected ${paramsDecl.size}, but $size are present"
         }
     }
 
@@ -39,9 +40,8 @@ sealed class ParamsValuesExprList {
         context: ExpressionContext,
     ) {
         //слишком много параметров
-        val values = this.asMap(paramsDecl)
-        results.checkConforming(values.size <= paramsDecl.size) {
-            "Too many params are given for ${mainOperator.description}, expected ${paramsDecl.size}, but ${values.size} are present"
+        results.checkConforming(size <= paramsDecl.size) {
+            "Too many params are given for ${mainOperator.description}, expected ${paramsDecl.size}, but $size are present"
         }
     }
 
@@ -59,6 +59,8 @@ sealed class ParamsValuesExprList {
 class OrderedParamsValuesExprList(
     val values: List<Operator>,
 ) : ParamsValuesExprList() {
+    override val size get() = values.size
+
     override fun asMap(paramsDecl: ParamsDecl): Map<String, Operator> {
         return orderedValuesAsMap(values, paramsDecl)
     }
@@ -75,6 +77,7 @@ class OrderedParamsValuesExprList(
         context: ExpressionContext,
     ) {
         super.validatePartial(paramsDecl, mainOperator, domainModel, results, context)
+        if (size > paramsDecl.size) return
         values.forEachIndexed { index, valueExpr ->
             val param = paramsDecl[index]
             val valueType = valueExpr.validateAndGetType(domainModel, results, context)
@@ -94,6 +97,8 @@ class OrderedParamsValuesExprList(
 class NamedParamsValuesExprList(
     val valuesMap: Map<String, Operator>,
 ) : ParamsValuesExprList() {
+    override val size get() = valuesMap.size
+
     override fun asMap(paramsDecl: ParamsDecl): Map<String, Operator> {
         return valuesMap
     }
