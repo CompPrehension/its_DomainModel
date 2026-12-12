@@ -350,9 +350,9 @@ class OperatorLoqiBuilder(
         resolveLambda(ctx.namespaceResolution(), args.size)?.let { lambda ->
             return inlineLambda(lambda, args, ctx)
         }
-        val procedure = resolveCallProcedure(ctx.namespaceResolution())
-            ?: throw DomainUseException("Procedure `${ctx.namespaceResolution().text}` not found")
-        return CallProcedure(procedure, args)
+        resolveCallProcedure(ctx.namespaceResolution())?.let { return CallProcedure(it, args) }
+        if (ctx.namespaceResolution().text == "text:regex") return RegexSearch.fromArguments(args)
+        throw DomainUseException("Procedure `${ctx.namespaceResolution().text}` not found")
     }
 
     private fun resolveLambda(

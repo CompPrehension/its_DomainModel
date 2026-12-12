@@ -6,7 +6,15 @@ package its.model.definition
  */
 sealed class DefContainer<T : DomainDef<T>> : DomainElement(), MutableCollection<T> {
     private val values: MutableMap<String, T> = linkedMapOf()
-    override fun iterator() = values.values.iterator()
+    override fun iterator(): MutableIterator<T> {
+        val iterator = values.values.iterator()
+        return object : MutableIterator<T> by iterator {
+            override fun remove() {
+                iterator.remove()
+                domainModel.invalidateDefinitionCaches()
+            }
+        }
+    }
 
     private val builtInValues: MutableMap<String, T> = linkedMapOf()
 

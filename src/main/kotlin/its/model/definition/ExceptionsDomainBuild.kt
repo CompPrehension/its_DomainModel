@@ -78,6 +78,10 @@ open class DomainValidationResults {
         }
     }
 
+    internal inline fun checkValid(condition: Boolean, message: () -> String) {
+        if (!condition) invalid(message())
+    }
+
     internal fun invalid(message: String) {
         val e = InvalidDomainDefinitionException(message)
         add(e)
@@ -89,10 +93,12 @@ open class DomainValidationResults {
         }
     }
 
-    internal fun unknown(message: String) {
+    internal open fun unknown(message: String) {
         val e = UnknownDomainDefinitionException(message)
         add(e)
     }
+
+    internal open fun unknown(message: () -> String) = unknown(message())
 
     fun throwInvalid() {
         invalids.firstOrNull()?.apply { throw this }
@@ -102,6 +108,12 @@ open class DomainValidationResults {
         throwInvalid()
         unknowns.firstOrNull()?.apply { throw this }
     }
+}
+
+// При сборке фрагмента ссылки на ещё не загруженные определения допустимы.
+internal class InvalidOnlyResults : DomainValidationResults() {
+    override fun unknown(message: String) = Unit
+    override fun unknown(message: () -> String) = Unit
 }
 
 class DomainValidationResultsThrowImmediately : DomainValidationResults() {

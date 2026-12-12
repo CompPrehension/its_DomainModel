@@ -24,15 +24,14 @@ sealed class ParamsValues {
         mainStatement: Statement<*>,
         results: DomainValidationResults
     ) {
+        if (isEmpty() && paramsDecl.isEmpty()) return
         val values = this.asMap(paramsDecl)
-        results.checkValid(
-            values.size <= paramsDecl.size,
+        results.checkValid(values.size <= paramsDecl.size) {
             "Too many params are given for $mainStatement, expected ${paramsDecl.size}, but ${values.size} are present"
-        )
-        results.checkValid(
-            values.size >= paramsDecl.size,
+        }
+        results.checkValid(values.size >= paramsDecl.size) {
             "Too few params are given for $mainStatement, expected ${paramsDecl.size}, but ${values.size} are present"
-        )
+        }
     }
 
     /**
@@ -65,8 +64,7 @@ sealed class ParamsValues {
          * Пустой набор значений параметров
          */
         @JvmStatic
-        val EMPTY: ParamsValues
-            get() = NamedParamsValues(mapOf())
+        val EMPTY: ParamsValues = NamedParamsValues(emptyMap())
     }
 }
 
@@ -97,11 +95,10 @@ class OrderedParamsValues(
         super.validate(paramsDecl, domainModel, mainStatement, results)
         values.forEachIndexed { index, value ->
             val param = paramsDecl[index]
-            results.checkValid(
-                param.type.fits(value, domainModel),
+            results.checkValid(param.type.fits(value, domainModel)) {
                 "Value '$value' at pos $index in parameters of $mainStatement" +
                         " does not match the expected type of parameter '${param.name}' (${param.type})"
-            )
+            }
         }
     }
 
@@ -147,11 +144,10 @@ class NamedParamsValues(
         valuesMap.forEach { (paramName, value) ->
             val param = paramsDecl[paramName]
             if (param != null) {
-                results.checkValid(
-                    param.type.fits(value, domainModel),
+                results.checkValid(param.type.fits(value, domainModel)) {
                     "Value '$value' does not match the expected type " +
                             "of parameter '${param.name}' (${param.type}) in $mainStatement"
-                )
+                }
             } else {
                 results.invalid(
                     "No parameter with name '$paramName' exists to use in $mainStatement"

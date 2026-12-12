@@ -22,13 +22,9 @@ sealed class DomainDef<Self : DomainDef<Self>> : DomainElement(), Cloneable {
             )
             this.domainModelInternal = value
         }
-        get() : DomainModel {
-            preventMisuse(
-                this.domainModelInternal != null,
-                "Attempting to access the 'domain' property of a $description before it is set"
-            )
-            return this.domainModelInternal!!
-        }
+        get() = domainModelInternal ?: throw ModelMisuseException(
+            "Attempting to access the 'domain' property of a $description before it is set"
+        )
 
     /**
      * Создать глубокую копию данного определения;
@@ -105,7 +101,11 @@ sealed class DomainDef<Self : DomainDef<Self>> : DomainElement(), Cloneable {
      * Является ли валидным именем - не пустое и не содержит пробелов и бэктиков
      */
     private fun String.isValidName(): Boolean {
-        return isNotBlank() && !this.contains("[\\s`]".toRegex())
+        return isNotBlank() && !contains(invalidNameCharacter)
+    }
+
+    private companion object {
+        val invalidNameCharacter = Regex("[\\s`]")
     }
 }
 

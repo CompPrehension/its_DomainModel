@@ -77,14 +77,16 @@ class RelationshipDef(
      * Для валидации - если текущее отношение имеет тип [DependantRelationshipKind],
      * то получить отношение, от которого зависит текущее, или добавить сообщение о его неизвестности в [results]
      */
-    internal fun getKnownBaseRelationship(results: DomainValidationResults): RelationshipDef? {
+    internal fun getKnownBaseRelationship(results: DomainValidationResults): RelationshipDef? =
+        resolveBaseRelationship(results::unknown)
+
+    private inline fun resolveBaseRelationship(onUnknown: (String) -> Unit): RelationshipDef? {
         if (kind !is DependantRelationshipKind) return null
         val baseRelationship = kind.baseRelationshipRef.findIn(domainModel)
-        results.checkKnown(
-            baseRelationship != null,
-            "No relationship definition '${kind.baseRelationshipRef}' " +
-                    "found to be declared as a base relationship for $description"
-        )
+        if (baseRelationship == null) {
+            onUnknown("No relationship definition '${kind.baseRelationshipRef}' " +
+                    "found to be declared as a base relationship for $description")
+        }
         return baseRelationship
     }
 
@@ -276,7 +278,7 @@ class RelationshipDef(
      * Отношение, от которого зависит текущее (если текущее имеет тип [DependantRelationshipKind])
      */
     val baseRelationship: RelationshipDef?
-        get() = getKnownBaseRelationship(DomainValidationResultsThrowImmediately())
+        get() = resolveBaseRelationship(::unknown)
 
     /**
      * Фактический квантификатор (с учетом зависимостей и шкалы)
@@ -318,7 +320,7 @@ class RelationshipRef(
     val relationshipName: String,
 ) : DomainRef<RelationshipDef> {
     override fun findIn(domainModel: DomainModel): RelationshipDef? {
-        val clazz = ClassRef(className).findIn(domainModel) ?: return null
+        val clazz = domainModel.classes.get(className) ?: return null
         return clazz.declaredRelationships.get(relationshipName)
     }
 

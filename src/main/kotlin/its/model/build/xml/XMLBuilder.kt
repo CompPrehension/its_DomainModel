@@ -6,13 +6,11 @@ import org.w3c.dom.Node
 import org.xml.sax.InputSource
 import java.io.StringReader
 import java.lang.reflect.InvocationTargetException
+import java.lang.reflect.Method
+import java.lang.reflect.Modifier
 import javax.management.modelmbean.XMLParseException
 import javax.xml.parsers.DocumentBuilderFactory
-import kotlin.reflect.KCallable
 import kotlin.reflect.KClass
-import kotlin.reflect.full.findAnnotation
-import kotlin.reflect.full.instanceParameter
-import kotlin.reflect.jvm.isAccessible
 
 /**
  * Строитель объектов на основе XML
@@ -29,8 +27,8 @@ abstract class XMLBuilder<Context : ElementBuildContext, Build : Any> {
      */
     fun buildFromElement(el: Element): Build {
         return try {
-            if (canBuildFrom(el)) {
-                val converter = methodMap[el.nodeName]!!
+            val converter = methodMap[el.nodeName]
+            if (converter != null) {
                 val buildingClass = converter.buildClass
                 val context = createBuildContext(el, buildingClass)
                 converter.convert(context)
@@ -103,7 +101,7 @@ abstract class XMLBuilder<Context : ElementBuildContext, Build : Any> {
     }
 
     protected fun Element.getRequiredChild(): Element {
-        return findChild().orElseBuildErr("$this needs to have at least one child tag")
+        return findChild() ?: throw createException("$this needs to have at least one child tag")
     }
 
     protected fun Element.getChildren(tagName: String): List<Element> {
@@ -116,12 +114,12 @@ abstract class XMLBuilder<Context : ElementBuildContext, Build : Any> {
 
     protected fun ElementBuildContext.getRequiredChild(tagName: String): Element {
         return findChild(tagName)
-            .orElseBuildErr("$this needs to have a child tag '$tagName'")
+            ?: throw createException("$this needs to have a child tag '$tagName'")
     }
 
     protected fun ElementBuildContext.getSeveralByWrapper(wrapper: String): List<Element> {
         return findChild(wrapper)?.getChildren()
-            .orElseBuildErr("$this needs to have a nested wrapper tag '$wrapper'")
+            ?: throw createException("$this needs to have a nested wrapper tag '$wrapper'")
     }
 
     protected fun ElementBuildContext.findSingleByWrapper(wrapper: String): Element? {
@@ -143,7 +141,7 @@ abstract class XMLBuilder<Context : ElementBuildContext, Build : Any> {
 
     protected fun ElementBuildContext.getRequiredAttribute(attr: String): String {
         return this.findAttribute(attr)
-            .orElseBuildErr("$this needs to have a '$attr' attribute")
+            ?: throw createException("$this needs to have a '$attr' attribute")
     }
 
     //---- Ошибки ----
@@ -176,36 +174,40 @@ abstract class XMLBuilder<Context : ElementBuildContext, Build : Any> {
     @Retention(AnnotationRetention.RUNTIME)
     protected annotation class BuildingClass(val clazz: KClass<*>)
 
-    private val methodMap: Map<String, ConverterMethod> =
-        this::class.members
-            .filter { method -> method.findAnnotation<BuildForTags>() != null }
-            .map { method ->
-                val buildAnnotation = method.findAnnotation<BuildingClass>()
-                val buildClass = buildAnnotation?.clazz ?: defaultBuildingClass
-                method.findAnnotation<BuildForTags>()!!.values.map { tagName ->
-                    tagName to ConverterMethod(buildClass, createConverter(method))
-                }
-            }
-            .flatten().toMap()
+    private val methodMap: Map<String, ConverterMethod> = buildMap {
+        for (method in builderMethods()) {
+            val tags = method.getAnnotation(BuildForTags::class.java) ?: continue
+            val buildClass = method.getAnnotation(BuildingClass::class.java)?.clazz ?: defaultBuildingClass
+            val converter = ConverterMethod(buildClass, createConverter(method))
+            for (tag in tags.values) put(tag, converter)
+        }
+    }
 
-    private fun createConverter(method: KCallable<*>): (Context) -> Build {
-        require(!method.isAbstract) {
+    private fun builderMethods(): Sequence<Method> {
+        val hierarchy = generateSequence<Class<*>>(javaClass) { it.superclass }
+            .takeWhile { it != XMLBuilder::class.java }
+        val declared = hierarchy.flatMap { it.declaredMethods.asSequence() }
+        val inheritedDefaults = javaClass.methods.asSequence().filter { it.isDefault }
+        // Переопределение скрывает родительский метод даже без аннотации. Перегрузки остаются независимыми.
+        return (declared + inheritedDefaults)
+            .filter { it.declaringClass == javaClass || !Modifier.isPrivate(it.modifiers) }
+            .filterNot { it.isSynthetic }
+            .distinctBy { it.name to it.parameterTypes.toList() }
+    }
+
+    private fun createConverter(method: Method): (Context) -> Build {
+        require(!Modifier.isAbstract(method.modifiers)) {
             "Cannot use abstract callable '${method.name}' in ${this::class.simpleName} for building objects from XML"
         }
         require(method.typeParameters.isEmpty()) {
             "Cannot use callable '${method.name}' in ${this::class.simpleName} for building objects from XML as it uses generics"
         }
-        require(
-            if (method.instanceParameter != null) method.parameters.size == 2
-            else method.parameters.size == 1
-        ) {
+        require(method.parameterCount == 1) {
             "Callable '${method.name}' in ${this::class.simpleName} must have just one regular parameter - " +
                     "a ElementBuildContext - to be used for XML building"
         }
-        method.isAccessible = true
-        return if (method.instanceParameter != null) { c: Context -> method.call(this, c) as Build }
-        else { c: Context -> method.call(c) as Build }
-
+        method.setAccessible(true)
+        return { context -> method.invoke(this, context) as Build }
     }
 
     /**

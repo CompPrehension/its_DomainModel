@@ -393,6 +393,10 @@ object ExpressionXMLBuilder : XMLBuilder<ExpressionXMLBuilder.ExpressionBuildCon
         return ArithmeticExpression(el.op(0), operation, el.op(1))
     }
 
+    @BuildForTags(["RegexSearch"])
+    @BuildingClass(RegexSearch::class)
+    private fun buildRegexSearch(el: ExpressionBuildContext): RegexSearch = RegexSearch.fromArguments(el.operands)
+
     @BuildForTags(["Compare"])
     private fun buildCompare(el: ExpressionBuildContext): Operator {
         val opString = el.findAttribute("operator")

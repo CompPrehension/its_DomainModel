@@ -45,6 +45,11 @@ sealed class ClassInheritorDef<Self : ClassInheritorDef<Self>> : DomainDefWithMe
     }
 
     private fun buildInheritedData(version: Long): InheritedDataIndex {
+        // У экземпляра нет собственных объявлений. Вся цепочка и её индексы принадлежат классу.
+        if (this is ObjectDef) {
+            val owner: ClassInheritorDef<*> = clazz
+            return owner.inheritedData()
+        }
         val lineage = getKnownInheritanceLineage(DomainValidationResultsThrowImmediately())
 
         val allProperties = ArrayList<PropertyDef>(lineage.sumOf { it.declaredProperties.size })
@@ -83,14 +88,15 @@ sealed class ClassInheritorDef<Self : ClassInheritorDef<Self>> : DomainDefWithMe
      * Для валидации - получить класс-родитель,
      * или добавить сообщение о его неизвестности в [results]
      */
-    internal fun getKnownParentClass(results: DomainValidationResults): ClassDef? {
-        if (parentClassName == null) return null
+    internal fun getKnownParentClass(results: DomainValidationResults): ClassDef? =
+        resolveParentClass(results::unknown)
 
-        val clazz = domainModel.classes.get(parentClassName!!)
-        results.checkKnown(
-            clazz != null,
-            "No class definition '${parentClassName}' found to be defined as $name's parent class"
-        )
+    private inline fun resolveParentClass(onUnknown: (String) -> Unit): ClassDef? {
+        val parent = parentClassName ?: return null
+        val clazz = domainModel.classes.get(parent)
+        if (clazz == null) {
+            onUnknown("No class definition '$parent' found to be defined as $name's parent class")
+        }
         return clazz
     }
 
@@ -119,7 +125,7 @@ sealed class ClassInheritorDef<Self : ClassInheritorDef<Self>> : DomainDefWithMe
     internal fun findPropertyDef(propertyName: String, results: DomainValidationResults): PropertyDef? {
         if (results is DomainValidationResultsThrowImmediately) {
             // Быстрый путь только для операций на валидном домене; обычная валидация должна накопить все ошибки.
-            return inheritedData().propertyByName[propertyName]
+            return findPropertyDef(propertyName)
         }
         for (clazz in getKnownInheritanceLineage(results)) {
             val found = clazz.declaredProperties.get(propertyName)
@@ -137,7 +143,7 @@ sealed class ClassInheritorDef<Self : ClassInheritorDef<Self>> : DomainDefWithMe
     ): RelationshipDef? {
         if (results is DomainValidationResultsThrowImmediately) {
             // Быстрый путь только для операций на валидном домене; обычная валидация должна накопить все ошибки.
-            return inheritedData().relationshipByName[relationshipName]
+            return findRelationshipDef(relationshipName)
         }
         for (clazz in getKnownInheritanceLineage(results)) {
             val found = clazz.declaredRelationships.get(relationshipName)
@@ -154,7 +160,7 @@ sealed class ClassInheritorDef<Self : ClassInheritorDef<Self>> : DomainDefWithMe
      * *(Для объектов данное свойство всегда присутствует (не null) - используй [ObjectDef.clazz])*
      */
     val parentClass: ClassDef?
-        get() = getKnownParentClass(DomainValidationResultsThrowImmediately())
+        get() = resolveParentClass(::unknown)
 
     /**
      * Получить цепочку классов объекта
@@ -182,8 +188,7 @@ sealed class ClassInheritorDef<Self : ClassInheritorDef<Self>> : DomainDefWithMe
     /**
      * Найти определение свойства по имени, с учетом наследования
      */
-    fun findPropertyDef(propertyName: String) =
-        findPropertyDef(propertyName, DomainValidationResultsThrowImmediately())
+    fun findPropertyDef(propertyName: String) = inheritedData().propertyByName[propertyName]
 
     /**
      * Все определенные для данной сущности отношения
@@ -196,8 +201,7 @@ sealed class ClassInheritorDef<Self : ClassInheritorDef<Self>> : DomainDefWithMe
     /**
      * Найти определение отношения по имени, с учетом наследования
      */
-    fun findRelationshipDef(relationshipName: String) =
-        findRelationshipDef(relationshipName, DomainValidationResultsThrowImmediately())
+    fun findRelationshipDef(relationshipName: String) = inheritedData().relationshipByName[relationshipName]
 
     /**
      * Получить значение свойства с учетом наследования

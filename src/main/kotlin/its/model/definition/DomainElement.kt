@@ -37,7 +37,11 @@ abstract class DomainElement : Describable {
      * Валидация - провалидировать элемент домена и выкинуть невалидное как исключения
      * @throws InvalidDomainDefinitionException при невалидной модели
      */
-    fun validateAndThrowInvalid() = validateAndGet().throwInvalid()
+    fun validateAndThrowInvalid() {
+        val results = InvalidOnlyResults()
+        validate(results)
+        results.throwInvalid()
+    }
 
     /**
      * Валидация - провалидировать элемент домена и выкинуть все потенциальные ошибки

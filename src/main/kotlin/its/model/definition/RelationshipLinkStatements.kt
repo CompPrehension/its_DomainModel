@@ -11,30 +11,29 @@ class RelationshipLinkStatement(
     val objectNames: List<String>,
     val paramsValues: ParamsValues,
 ) : Statement<ObjectDef>() {
-    override val description =
-        "statement ${owner.name}=>$relationshipName${if (paramsValues.isEmpty()) "" else paramsValues.toString()}(${
-            objectNames.joinToString(", ")
-        })"
+    override val description: String
+        get() {
+            val params = if (paramsValues.isEmpty()) "" else paramsValues.toString()
+            return "statement ${owner.name}=>$relationshipName$params(${objectNames.joinToString(", ")})"
+        }
 
     override fun copyForOwner(owner: ObjectDef) =
         RelationshipLinkStatement(owner, relationshipName, objectNames, paramsValues)
 
     internal fun getKnownRelationship(results: DomainValidationResults): RelationshipDef? {
         val relationship = owner.findRelationshipDef(relationshipName, results)
-        results.checkKnown(
-            relationship != null,
-            "No relationship definition '$relationshipName' found for $description"
-        )
+        if (relationship == null) {
+            results.unknown { "No relationship definition '$relationshipName' found for $description" }
+        }
         return relationship
     }
 
     internal fun getKnownObjects(results: DomainValidationResults): List<ObjectDef?> {
         return objectNames.map { objectName ->
             val obj = domainModel.objects.get(objectName)
-            results.checkKnown(
-                obj != null,
-                "No object definition '$objectName' found, while $description uses it as one of its objects"
-            )
+            if (obj == null) {
+                results.unknown { "No object definition '$objectName' found, while $description uses it as one of its objects" }
+            }
             obj
         }
     }
@@ -53,11 +52,10 @@ class RelationshipLinkStatement(
         }
 
         //совпадение объектов по количеству
-        results.checkValid(
-            objectNames.size == relationship.objectClassNames.size,
+        results.checkValid(objectNames.size == relationship.objectClassNames.size) {
             "Invalid object count: ${relationship.objectClassNames.size} expected, but got ${objectNames.size} " +
                     "(in $description)"
-        )
+        }
 
         //наличие объектов, совпадение по типу
         val foundObjects = getKnownObjects(results)
@@ -66,10 +64,9 @@ class RelationshipLinkStatement(
                 val classes = obj.getKnownInheritanceLineage(results)
                 if (classes.isNotEmpty() && classes.last().parentName == null) { //Проверка выполняется, если иерархия завершена
                     val expectedClassName = relationship.objectClassNames[i]
-                    results.checkValid(
-                        classes.any { it.name == expectedClassName },
+                    results.checkValid(classes.any { it.name == expectedClassName }) {
                         "${obj.description} in $description is expected to be an instance of ${expectedClassName}, but it is not"
-                    )
+                    }
                 }
             }
         }

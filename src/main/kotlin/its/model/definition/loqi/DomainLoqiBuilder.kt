@@ -5,9 +5,10 @@ import its.model.definition.LinkQuantifier.Companion.ANY_COUNT
 import its.model.definition.loqi.LoqiGrammarParser.*
 import its.model.definition.loqi.LoqiStringUtils.extractEscapes
 import its.model.definition.types.*
+import org.antlr.v4.runtime.CharStream
 import org.antlr.v4.runtime.CharStreams
 import org.antlr.v4.runtime.CommonTokenStream
-import org.antlr.v4.runtime.tree.ParseTree
+import org.antlr.v4.runtime.Token
 import java.io.Reader
 
 /**
@@ -30,18 +31,60 @@ class DomainLoqiBuilder private constructor(
          * @throws LoqiDomainBuildException в случае возникновении ошибок при построении модели
          */
         @JvmStatic
-        fun buildDomain(reader: Reader): DomainModel {
-            val lexer = LoqiGrammarLexer(CharStreams.fromReader(reader))
-            val tokens = CommonTokenStream(lexer)
-            val parser = LoqiGrammarParser(tokens)
+        fun buildDomain(reader: Reader): DomainModel = buildDomain(CharStreams.fromReader(reader))
 
-            val errorListener = SyntaxErrorListener()
+        /** Загрузить и полностью проверить ситуацию в независимой копии базовой модели. */
+        @JvmStatic
+        fun buildSituation(base: DomainModel, reader: Reader): DomainModel {
+            val input = CharStreams.fromReader(reader)
+            val situation = readNewObjects(base, input) ?: run {
+                // Объявления схемы и дополнения существующих объектов требуют обычного слияния.
+                input.seek(0)
+                val fragment = buildDomain(input)
+                base.copy().apply { addMerge(fragment) }
+            }
+            situation.validateAndThrow()
+            return situation
+        }
+
+        private fun readNewObjects(base: DomainModel, input: CharStream): DomainModel? {
+            // При слиянии отложенные метаданные базы накладываются после метаданных объекта.
+            if (base.separateMetadata.isNotEmpty()) return null
+            val errors = SyntaxErrorListener()
+            val parser = createParser(input, errors)
+            val builder = DomainLoqiBuilder(base.copy())
+            // Дерево разбора каждого объекта можно отпустить до чтения следующего.
+            while (parser.currentToken.type != Token.EOF) {
+                val declaration = parser.topDecl()
+                if (errors.getSyntaxErrors().isNotEmpty()) return null
+                if (declaration.objDecl() == null && declaration.varDecl() == null) return null
+                try {
+                    declaration.accept(builder)
+                } catch (_: IllegalArgumentException) {
+                    // При конфликте имён или ошибке значения сохраняем порядок диагностики полного разбора.
+                    return null
+                } catch (_: IndexOutOfBoundsException) {
+                    // При известной схеме проверка может дойти до лишнего аргумента ещё до слияния.
+                    return null
+                }
+            }
+            return builder.domainModel.takeIf { errors.getSyntaxErrors().isEmpty() }
+        }
+
+        private fun createParser(input: CharStream, errorListener: SyntaxErrorListener): LoqiGrammarParser {
+            val lexer = LoqiGrammarLexer(input)
+            val parser = LoqiGrammarParser(CommonTokenStream(lexer))
             lexer.removeErrorListeners()
             parser.removeErrorListeners()
             lexer.addErrorListener(errorListener)
             parser.addErrorListener(errorListener)
 
-            val tree: ParseTree = parser.model()
+            return parser
+        }
+
+        private fun buildDomain(input: CharStream): DomainModel {
+            val errorListener = SyntaxErrorListener()
+            val tree = createParser(input, errorListener).model()
             errorListener.throwIfAny()
 
             val builder = DomainLoqiBuilder()

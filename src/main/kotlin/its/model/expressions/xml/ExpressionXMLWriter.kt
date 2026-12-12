@@ -136,6 +136,8 @@ class ExpressionXMLWriter(document: Document) : XMLWriter(document), OperatorBeh
             .withOperand(op.right)
     }
 
+    override fun process(op: RegexSearch): Element = newElement("RegexSearch").withOperands(op.children)
+
     override fun process(op: Compare): Element {
         return newElement("Compare")
             .withOperand(op.firstExpr)

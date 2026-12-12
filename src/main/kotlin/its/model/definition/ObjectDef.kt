@@ -149,6 +149,9 @@ class ObjectContainer(domainModel: DomainModel) : RootDefContainer<ObjectDef>(do
                 val relationship = link.getKnownRelationship(results)
                 if (relationship == null || !relationship.isBinary)
                     continue
+                val kind = relationship.kind
+                if (kind is BaseRelationshipKind && kind.quantifier == null && kind.scaleType == null)
+                    continue
 
                 val obj = link.getKnownObjects(results).firstOrNull() ?: continue
 
@@ -166,22 +169,20 @@ class ObjectContainer(domainModel: DomainModel) : RootDefContainer<ObjectDef>(do
             val relationship = subjToRel.second
 
             val quantifier = relationship.effectiveQuantifier
-            results.checkValid(
-                objects[subj to relationship]!! <= quantifier.objCount,
+            results.checkValid(count <= quantifier.objCount) {
                 "$subj has too many outgoing links of $relationship: " +
                         "it is a subject of $count links, but the relationship is quantified as $quantifier"
-            )
+            }
         }
         for ((objToRel, count) in subjects) {
             val obj = objToRel.first
             val relationship = objToRel.second
 
             val quantifier = relationship.effectiveQuantifier
-            results.checkValid(
-                subjects[obj to relationship]!! <= quantifier.subjCount,
+            results.checkValid(count <= quantifier.subjCount) {
                 "$obj has too many incoming links of $relationship: " +
                         "it is an object of $count links, but the relationship is quantified as $quantifier"
-            )
+            }
         }
 
         //проверка ацикличности структур, задаваемых шкалами

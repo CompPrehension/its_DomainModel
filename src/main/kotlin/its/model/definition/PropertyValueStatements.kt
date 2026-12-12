@@ -16,33 +16,31 @@ class PropertyValueStatement<Owner : ClassInheritorDef<Owner>>(
 ) : Statement<Owner>() {
     override fun copyForOwner(owner: Owner) = PropertyValueStatement(owner, propertyName, paramsValues, value)
 
-    override val description =
-        "statement ${owner.name}.$propertyName${if (paramsValues.isEmpty()) "" else paramsValues.toString()} = $value"
+    override val description: String
+        get() = "statement ${owner.name}.$propertyName${if (paramsValues.isEmpty()) "" else paramsValues.toString()} = $value"
 
     override fun validate(results: DomainValidationResults) {
         //Существование свойства
         val property = owner.findPropertyDef(propertyName, results)
         if (property == null) {
-            results.unknown(
+            results.unknown {
                 "No property definition '$propertyName' found to define the value $value in ${owner.description}"
-            )
+            }
             return
         }
 
         //Соответствие вида свойства месту определения (внутри класса/объекта)
-        results.checkValid(
-            property.kind.fits(owner),
-            "Cannot define ${property.description} in ${owner.description}"
-        )
+        if (!property.kind.fits(owner)) {
+            results.invalid("Cannot define ${property.description} in ${owner.description}")
+        }
 
         if (property.type is EnumType && !property.type.exists(domainModel)) {
             results.unknown(
                 "No enum definition '${property.type.enumName}' found to check if a value fits to a enum type"
             )
-        } else {
+        } else if (!property.type.fits(value, domainModel)) {
             //Соответствие типа значению
-            results.checkValid(
-                property.type.fits(value, domainModel),
+            results.invalid(
                 "Type of ${property.description} (${property.type}) does not " +
                         "fit the value '$value' defined in ${owner.description}"
             )
@@ -121,14 +119,11 @@ class PropertyValueStatements<Owner : ClassInheritorDef<Owner>>(
 
     override fun addToInner(statement: PropertyValueStatement<Owner>) {
         val existing = getExisting(statement)
-        checkValid(
-            existing == null || existing.value == statement.value,
-            "cannot add ${statement.description}, " +
-                    "because ${owner.description} already defines $existing"
-        )
         if (existing == null) {
             map.computeIfAbsent(statement.propertyName) { mutableListOf() }.add(statement)
             invalidateStatementLookupCache()
+        } else if (existing.value != statement.value) {
+            invalid("cannot add ${statement.description}, because ${owner.description} already defines $existing")
         }
     }
 
@@ -198,8 +193,9 @@ class PropertyValueStatements<Owner : ClassInheritorDef<Owner>>(
 
     private fun getExisting(statement: PropertyValueStatement<*>): PropertyValueStatement<Owner>? {
         val propertyName = statement.propertyName
+        val statements = map[propertyName] ?: return null
         val paramsDecl = findParamsDecl(propertyName)
-        return map[propertyName]?.firstOrNull {
+        return statements.firstOrNull {
             if (paramsDecl != null)
                 it.paramsValues.matchesStrict(statement.paramsValues, paramsDecl)
             else
@@ -228,15 +224,15 @@ class PropertyValueStatements<Owner : ClassInheritorDef<Owner>>(
 
         //Нет пересечений по параметрам (это не обязательно гарантируется на этапе добавления)
         map.forEach { (propertyName, statementsList) ->
+            if (statementsList.size < 2) return@forEach
             val paramsDecl = findParamsDecl(propertyName)
             if (paramsDecl != null) {
                 statementsList.forEachIndexed { indexA, statementA ->
                     statementsList.subList(indexA + 1, statementsList.size).forEach { statementB ->
-                        results.checkValid(
-                            !statementB.paramsValues.matchesStrict(statementA.paramsValues, paramsDecl),
+                        results.checkValid(!statementB.paramsValues.matchesStrict(statementA.paramsValues, paramsDecl)) {
                             "Cannot define both $statementA and $statementB," +
                                     " as they define a value for the same property and parameters"
-                        )
+                        }
                     }
                 }
             }

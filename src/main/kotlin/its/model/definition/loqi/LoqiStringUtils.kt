@@ -44,12 +44,21 @@ internal object LoqiStringUtils {
         "\"" to "\\\"",
     )
 
+    private val escapedCharacters = knownSequences.associate { (value, escape) -> escape.last() to value.single() }
+
     fun String.extractEscapes(): String {
-        var out = this
-        for (sequencePair in knownSequences) {
-            out = out.replace(sequencePair.second, sequencePair.first)
+        if ('\\' !in this) return this
+        // Разбираем строку за один проход, иначе "\\b" превращается в backspace вместо границы слова в regex.
+        return buildString(length) {
+            val input = this@extractEscapes.iterator()
+            for (ch in input) {
+                if (ch == '\\' && input.hasNext()) {
+                    val code = input.nextChar()
+                    val value = escapedCharacters[code]
+                    if (value == null) append('\\').append(code) else append(value)
+                } else append(ch)
+            }
         }
-        return out
     }
 
     fun String.insertEscapes(): String {

@@ -271,6 +271,11 @@ class OperatorLoqiWriter private constructor(
         writeMultipleEnclosed("(", op.arguments, ",", ")")
     }
 
+    override fun process(op: RegexSearch) {
+        write("text:regex")
+        writeMultipleEnclosed("(", op.children, ",", ")")
+    }
+
     override fun process(op: Block) {
         writeln("{")
         indent()
@@ -544,6 +549,7 @@ class OperatorLoqiWriter private constructor(
         override fun process(op: RemoveRelationshipLink) = Precedence.ADD_RELATIONSHIP
         override fun process(op: AddNewObject) = Precedence.LITERAL
         override fun process(op: CallProcedure) = Precedence.LITERAL
+        override fun process(op: RegexSearch) = Precedence.LITERAL
 
         override fun process(op: IfThen): Precedence {
             return if (op.elseExpr != null) Precedence.TERNARY_CONDITIONAL
